@@ -1,0 +1,76 @@
+MIT License
+
+Copyright (c) 2026 VA Claim Prep Kit contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+================================================================================
+ADDITIONAL NOTICE — PLEASE READ
+================================================================================
+
+The MIT terms above are the license. The following is not a limitation on your
+rights under it; it is a plain-language statement of what this software is and
+is not, because of what it is used for.
+
+NO WARRANTY OF ANY KIND
+  This software is provided as-is. It carries no warranty, express or implied,
+  of accuracy, completeness, fitness for any purpose, or of any outcome.
+
+NOT LEGAL ADVICE. NOT MEDICAL ADVICE.
+  Nothing in this software or its documentation is legal advice or medical
+  advice. It does not create an attorney-client relationship or any
+  representative relationship. It is not a substitute for an accredited
+  Veterans Service Officer (VSO), a VA-accredited attorney, or a licensed
+  medical professional. For filing a claim — and especially for denied,
+  appealed, or complex claims — consult an accredited representative.
+
+NOT AFFILIATED WITH ANY AGENCY OR COMPANY
+  This software is not affiliated with, endorsed by, sponsored by, or connected
+  to the U.S. Department of Veterans Affairs, the Department of Defense, any
+  Veterans Service Organization, or Anthropic PBC. Any regulatory text it
+  downloads is public U.S. government data retrieved from official sources; its
+  accuracy and currency are the responsibility of those sources, and the
+  official text at https://www.ecfr.gov governs.
+
+NO GUARANTEE OF ANY CLAIM OUTCOME
+  This software cannot and does not guarantee any disability rating, any
+  percentage, any grant of service connection, or any other outcome. Rating
+  decisions are made solely by the Department of Veterans Affairs.
+
+YOU ARE RESPONSIBLE FOR VERIFYING REDACTION
+  The included redaction tool is best-effort and imperfect. It cannot read
+  handwriting and can miss text on poor-quality scans, stamps, barcodes, and
+  letterhead. Running it does NOT make a document safe to share. THE USER IS
+  SOLELY RESPONSIBLE for opening and visually verifying every page of every
+  output file before sharing, uploading, transmitting, or otherwise disclosing
+  it. The authors and copyright holders accept no responsibility for any
+  personal, medical, or identifying information that the tool fails to redact,
+  or for any consequence of its disclosure.
+
+YOU ARE RESPONSIBLE FOR THE ACCURACY AND HONESTY OF YOUR CLAIM
+  Every statement in a VA disability claim is the claimant's own. THE USER IS
+  SOLELY RESPONSIBLE for the truthfulness, accuracy, and completeness of any
+  claim, statement, or representation made to the Department of Veterans
+  Affairs. This software is intended solely to help organize and accurately
+  describe genuine, documented conditions. Using it to support a false,
+  exaggerated, or fraudulent claim is a misuse of it, is the sole
+  responsibility of the person doing so, and may carry serious legal penalties.
+
+If you are in crisis, the Veterans Crisis Line is 988, then press 1.
+================================================================================
