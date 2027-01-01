@@ -60,7 +60,10 @@ try {
   const lockedBefore = await page.$eval("#analyze", (el) => el.disabled);
   if (!lockedBefore) throw new Error("analysis was unlocked before any pages were checked");
 
-  await page.click("#understand");
+  await page.$eval("#understand", (el) => {
+    el.value = "I UNDERSTAND";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   const values = {
     last: "Testerman",
     first: "Quinlan",
@@ -80,7 +83,7 @@ try {
   }
   const input = await page.$("#picker");
   await input.uploadFile(fixturePath);
-  await page.waitForFunction(() => document.body.innerText.includes("1 file(s) selected."));
+  await page.waitForFunction(() => document.body.innerText.includes("1 file selected"));
   await page.click("#redact");
   await page.waitForFunction(
     () => document.body.innerText.includes("Redaction finished"),
