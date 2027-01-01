@@ -8,7 +8,10 @@
     "parity": "vitest run tests/parity.test.ts",
     "ocr": "node scripts/measure_ocr.mjs",
     "verify-ui": "node scripts/check_verify_ui.mjs",
-    "build": "vite build"
+    "build": "vite build && node scripts/write_sw.mjs",
+    "offline-pwa": "node scripts/check_offline_pwa.mjs",
+    "single-html": "node scripts/build_single_html.mjs",
+    "file-html": "node scripts/check_file_html.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

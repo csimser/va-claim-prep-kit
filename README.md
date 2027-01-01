@@ -109,9 +109,10 @@ for results. Both folders are already in `.gitignore`.
 
 ### Step 1. Open the browser app
 
-Use the hosted page, or download the offline zip and start the local
-server. `SETUP_GUIDE.md` has the short Mac, Windows, and Linux notes.
-Nothing needs to be installed for the hosted page.
+Use the hosted page, or download the single HTML file and open it in the
+browser. `SETUP_GUIDE.md` has the short steps. The hosted page can be
+installed from the browser menu after one online visit, and then it works
+offline.
 
 Drop the record PDFs on the page, type `I UNDERSTAND`, enter the
 identifiers to remove, and redact. Open every output page and mark it

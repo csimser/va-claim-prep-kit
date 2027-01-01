@@ -17,10 +17,14 @@ import { runInventory, runNextBatch } from "../ai/runAnalysis";
 import { continueExamPrep, startExamPrep } from "../ai/examPrep";
 import { buildClaudeCodeZip } from "../export/zipExport";
 
-pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-  "pdfjs-dist/build/pdf.worker.min.mjs",
-  import.meta.url,
-).toString();
+const embeddedPdfWorker = (globalThis as { __PDF_WORKER_SRC__?: string }).__PDF_WORKER_SRC__;
+if (embeddedPdfWorker && location.protocol === "file:") {
+  pdfjs.GlobalWorkerOptions.workerPort = new Worker(embeddedPdfWorker, { type: "module" });
+} else {
+  pdfjs.GlobalWorkerOptions.workerSrc =
+    embeddedPdfWorker ||
+    new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+}
 
 const PAGE_WARN = 300;
 
@@ -187,7 +191,10 @@ async function runRedaction(): Promise<void> {
         if (text.length < 100) needsOcr = true;
       }
       if (probe.destroy) await probe.destroy();
-      if (needsOcr && !ocr) ocr = await createOcrEngine("/tesseract");
+      if (needsOcr && !ocr) {
+        const embedded = (globalThis as { __OCR_ASSETS__?: Parameters<typeof createOcrEngine>[0] }).__OCR_ASSETS__;
+        ocr = await createOcrEngine(embedded ?? "/tesseract");
+      }
       const result = await redactPdfToImages(
         pdfjs as never,
         data,
@@ -259,6 +266,7 @@ function render(): void {
   const root = $(`
     <a class="skip" href="#records">Skip to records</a>
     <p class="banner">Browser app. PDFs stay on this computer.</p>
+    <p class="muted">Open the downloaded HTML file directly, or open the hosted page once and install it from the browser menu. After that, redaction and OCR work without a network. Analysis still needs a connection to api.anthropic.com.</p>
     <h1>VA Claim Prep Kit</h1>
     <p>This page redacts record PDFs in your browser. The files stay on this computer.</p>
     <p><strong>Veterans Crisis Line: 988, then press 1.</strong></p>
@@ -601,6 +609,13 @@ async function sendExamAnswer(): Promise<void> {
 }
 
 async function start(): Promise<void> {
+  if ("serviceWorker" in navigator) {
+    try {
+      await navigator.serviceWorker.register("/sw.js");
+    } catch {
+      // The page still works online if the service worker cannot register.
+    }
+  }
   render();
   try {
     state.rules = await loadSnapshot();

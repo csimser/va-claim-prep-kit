@@ -9,13 +9,32 @@ export type OcrEngine = {
   terminate: () => Promise<void>;
 };
 
-export async function createOcrEngine(assetBase = "/tesseract"): Promise<OcrEngine> {
+export type OcrAssets = {
+  workerPath: string;
+  corePath: string;
+  langPath?: string;
+  workerBlobURL?: boolean;
+  cacheMethod?: string;
+  gzip?: boolean;
+};
+
+export async function createOcrEngine(assetBase: string | OcrAssets = "/tesseract"): Promise<OcrEngine> {
+  const assets: OcrAssets =
+    typeof assetBase === "string"
+      ? {
+          workerPath: `${assetBase}/worker.min.js`,
+          corePath: `${assetBase}/tesseract-core-simd-lstm.wasm.js`,
+          langPath: assetBase,
+          workerBlobURL: false,
+        }
+      : assetBase;
   const worker: Worker = await createWorker("eng", 1, {
-    workerPath: `${assetBase}/worker.min.js`,
-    corePath: `${assetBase}/tesseract-core-simd-lstm.wasm.js`,
-    langPath: assetBase,
-    gzip: true,
-    workerBlobURL: false,
+    workerPath: assets.workerPath,
+    corePath: assets.corePath,
+    langPath: assets.langPath,
+    gzip: assets.gzip ?? true,
+    cacheMethod: assets.cacheMethod,
+    workerBlobURL: assets.workerBlobURL ?? false,
   });
 
   return {

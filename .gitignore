@@ -42,6 +42,8 @@ my_records/
 *.jpg
 *.jpeg
 *.png
+!web/public/icon-192.png
+!web/public/icon-512.png
 *.bmp
 *.heic
 *.zip
@@ -82,6 +84,7 @@ web/test_output/
 web/public/fixtures/
 offline_build/
 offline/*.zip
+offline/*.html
 
 # Python
 __pycache__/
