@@ -1,643 +1,524 @@
-# SETUP GUIDE — From Zero to Running
+# Setup guide
 
-This guide takes you from a fresh computer to a working setup: the Linux
-environment (WSL, Windows only), Node.js, Claude Code, and the tools the
-redaction script needs.
+This guide takes a fresh computer to a working setup: WSL on Windows,
+Claude Code, and the tools the redaction script needs.
 
-Work top to bottom. You only do this ONCE.
+Work top to bottom. You only do this once.
 
-> **Do you even need WSL?** Only on **Windows**. On **Mac** or **Linux**, skip to
-> the "MAC" or "LINUX" section near the bottom — your setup is much shorter.
+On Windows, use the WSL steps. On Mac or Linux, skip to the Mac or Linux
+section near the bottom.
 
----
+## How to read this guide
 
-## HOW TO READ THIS GUIDE
+Each step is one of two kinds:
 
-Every step is one of two kinds, and each is labeled:
+- Command: a block you copy and paste into the terminal, then press Enter.
+  Paste the whole block at once, even when it is several lines.
 
-- 🖥️ **COMMAND** — a block you **copy and paste** into the terminal, then press
-  Enter. You never have to type or figure out a command yourself. Paste the whole
-  block at once, even when it's several lines.
+- Manual step: something you do yourself, such as click a button, restart
+  the computer, type a password, or drag a file. Do not paste these
+  descriptions into the terminal.
 
-- ✋ **MANUAL STEP (not a command)** — something you do with your hands: click a
-  button, restart the computer, type a password, drag a file. **Do not paste
-  these descriptions into the terminal.** They will not work.
+If a block needs a value only you know, the placeholder is shown in
+capitals with a note under it.
 
-If a block needs a value only you know, the placeholder is shown in `CAPITALS`
-with a one-line note directly underneath it.
+## Before you start: account requirement
 
----
+Manual step: set up a paid Claude account (Pro or higher) at
+https://claude.com before you begin.
 
-## BEFORE YOU START — the account requirement
+Claude Code requires a paid Claude account. There is no free tier that
+runs this kit.
 
-✋ **MANUAL STEP (not a command):** Set up a **paid Claude account (Pro or
-higher)** at **https://claude.com** before you begin.
+Analyzing a full medical record set uses a lot of tokens. A large record
+set may require a higher usage tier or extra purchased usage. You may hit
+usage limits mid-run. The batch design in `prompts/ANALYSIS_PROMPT.md`
+appends results as it goes, so you can stop and resume. Check current
+plans and pricing at https://claude.com.
 
-**Claude Code requires a PAID Claude account.** There is no free tier that runs
-this kit. Do this first so you're not stopped halfway through the install.
+## Part 1. Install WSL (Windows only)
 
-Also know going in: **analyzing a full medical record set is token-intensive.**
-A large record set may require a higher usage tier or additional purchased usage
-to complete the analysis in one pass, and you may hit usage limits mid-run. The
-batch design in `prompts/ANALYSIS_PROMPT.md` exists partly to work within those
-limits — it appends results as it goes, so you can stop and resume rather than
-starting over. Check current plans and pricing at https://claude.com.
+WSL (Windows Subsystem for Linux) runs Linux inside Windows. It is the
+supported Windows path for this kit.
 
----
+Requirements: Windows 10 version 2004 or newer, or Windows 11.
 
-## PART 1 — INSTALL WSL (Windows only)
+### Step 1. Open PowerShell as Administrator
 
-WSL (Windows Subsystem for Linux) runs Linux inside Windows. It's the cleanest
-way to get the tools this kit needs.
+Manual step:
 
-**Requirements:** Windows 10 (version 2004 or newer) or Windows 11.
+1. Click Start, type `PowerShell`
+2. Right-click Windows PowerShell and choose Run as administrator
+3. Click Yes when Windows asks for permission
 
-### Step 1 — Open PowerShell as Administrator
+A normal terminal cannot grant itself administrator rights. WSL will not
+install without them.
 
-✋ **MANUAL STEP (not a command):**
+### Step 2. Install WSL
 
-1. Click **Start**, type `PowerShell`
-2. **Right-click** "Windows PowerShell" → choose **Run as administrator**
-3. Click **Yes** when Windows asks for permission
-
-> This one cannot be a command — a normal terminal can't grant itself
-> administrator rights. WSL will fail to install without it.
-
-### Step 2 — Install WSL
-
-🖥️ **COMMAND — paste into the blue PowerShell window:**
+Command, paste into the PowerShell window:
 
 ```powershell
 wsl --install
 ```
 
-This installs WSL and Ubuntu automatically. Let it finish.
+This installs WSL and Ubuntu. Let it finish.
 
-### Step 3 — Restart your computer
+### Step 3. Restart the computer
 
-✋ **MANUAL STEP (not a command):** Restart Windows now.
+Manual step: restart Windows now.
 
-**This is required. WSL will not work until you reboot.**
+WSL will not work until you reboot.
 
-If you'd rather trigger the restart from the keyboard, the PowerShell command
-below does it. ⚠️ **It restarts immediately with no confirmation — save and close
-your work first.**
+If you want to restart from the keyboard, the PowerShell command below
+does it. It restarts immediately with no confirmation. Save and close
+your work first.
 
-🖥️ **COMMAND (optional) — paste into PowerShell:**
+Command (optional), paste into PowerShell:
 
 ```powershell
 Restart-Computer
 ```
 
-### Step 4 — Create your Ubuntu username and password
+### Step 4. Create your Ubuntu username and password
 
-✋ **MANUAL STEP (not a command):**
+Manual step:
 
-After the reboot, Ubuntu opens on its own. If it doesn't, find **Ubuntu** in your
-Start menu and open it. The first launch takes a minute, then it asks you to
-create:
+After the reboot, Ubuntu opens on its own. If it does not, find Ubuntu in
+the Start menu and open it. The first launch takes a minute, then it asks
+you to create:
 
-- A **username** — lowercase, no spaces
-- A **password** — **you will NOT see characters as you type.** That is normal
-  and not a bug. Type it, press Enter, then type it again to confirm.
+- A username: lowercase, no spaces
+- A password: characters will not appear as you type. That is normal.
+  Type it, press Enter, then type it again to confirm.
 
-**Write that password down.** You need it every time you install software.
+Write that password down. You need it every time you install software.
 
-> This can't be a command — it's a one-time prompt from Ubuntu itself, and it
-> won't continue until you answer it.
+This prompt comes from Ubuntu itself. It will not continue until you
+answer it.
 
-### Step 5 — Update Ubuntu
+### Step 5. Update Ubuntu
 
-🖥️ **COMMAND — paste into the Ubuntu terminal:**
+Command, paste into the Ubuntu terminal:
 
 ```bash
 sudo apt update && sudo apt upgrade -y
 ```
 
-It asks for the password you just made (invisible as you type). Let it finish —
-this can take several minutes on a fresh install.
+It asks for the password you just made. Let it finish. This can take
+several minutes on a fresh install.
 
----
+## Part 2. Install Claude Code
 
-## PART 2 — INSTALL NODE.JS
+Confirm the current install command on the official Claude Code setup
+page before you run anything:
+https://docs.anthropic.com/en/docs/claude-code/setup
 
-Claude Code runs on Node.js. Install it with nvm, which avoids the permission
-errors a system-wide Node install causes.
+The native installer below is the current recommended method. Install
+methods change. The official docs are the source to trust if this file
+and that page disagree.
 
-### Step 6 — Install nvm and Node.js in one go
+### Step 6. Install Claude Code
 
-🖥️ **COMMAND — paste this entire block at once:**
-
-```bash
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
-export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-nvm install --lts
-nvm use --lts
-```
-
-**You do not need to close and reopen the terminal.** The middle two lines load
-nvm into the session you're already in, which is the step people usually miss.
-
-> ⚠️ **Verify this version number.** The `v0.40.1` part changes over time. If the
-> first line fails, check the current release at https://github.com/nvm-sh/nvm
-> and replace `v0.40.1` with the version shown there.
-
-### Step 7 — Verify Node installed
-
-🖥️ **COMMAND:**
+Command:
 
 ```bash
-node --version && npm --version
+curl -fsSL https://claude.ai/install.sh | bash
 ```
 
-Both should print a version number (for example `v22.11.0` and `10.9.0`). If you
-get "command not found", run this to reload nvm, then try again:
+If that command fails, use the command on the official setup page.
 
-```bash
-export NVM_DIR="$HOME/.nvm"; [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-```
+### Step 7. Verify it installed
 
----
-
-## PART 3 — INSTALL CLAUDE CODE
-
-### Step 8 — Install Claude Code
-
-> ⚠️ **Verify this before running it.** Go to **https://docs.claude.com** and
-> find the current Claude Code install instructions. The npm command below has
-> been the standard method, but install methods change and **the official docs
-> are authoritative, not this file.**
-
-🖥️ **COMMAND:**
-
-```bash
-npm install -g @anthropic-ai/claude-code
-```
-
-### Step 9 — Verify it installed
-
-🖥️ **COMMAND:**
+Command:
 
 ```bash
 claude --version
 ```
 
-If that prints a version, you're good. If it says "command not found", run this
-to refresh your shell, then try again:
+If that prints a version, continue. If it says command not found, open a
+new terminal, or run:
 
 ```bash
 source ~/.bashrc
 ```
 
-### Step 10 — Log in
+Then try `claude --version` again. If it still fails, follow the PATH
+notes on the official setup page.
 
-🖥️ **COMMAND — starts Claude Code:**
+### Step 8. Log in
+
+Command, starts Claude Code:
 
 ```bash
 claude
 ```
 
-✋ **MANUAL STEP (not a command):** The first run walks you through logging in to
-your **paid** Anthropic account. It usually prints a link to open in your
-browser. Open it, authorize, and come back to the terminal.
+Manual step: the first run walks you through logging in to your paid
+Anthropic account. It usually prints a link to open in the browser. Open
+it, authorize, and come back to the terminal.
 
-🖥️ **COMMAND — once you're logged in, type this inside Claude Code to exit:**
+Command, once you are logged in, type this inside Claude Code to exit:
 
 ```
 /exit
 ```
 
-> The browser authorization genuinely can't be automated — it's a login, and it
-> has to be you doing it.
+The browser login has to be done by you.
 
----
+## Part 3. Install the redaction tool dependencies
 
-## PART 4 — INSTALL THE REDACTION TOOL DEPENDENCIES
+`redact.py` needs Python 3, Tesseract for OCR, and a few Python libraries.
+A virtual environment is the recommended way to install those libraries.
 
-`redact.py` needs an OCR engine (Tesseract), PDF utilities (Poppler), and a few
-Python libraries.
+### Step 9. Install Tesseract and Python tools
 
-### Step 11 — Install the system tools
-
-🖥️ **COMMAND:**
+Command:
 
 ```bash
-sudo apt install -y tesseract-ocr poppler-utils python3-pip
+sudo apt install -y tesseract-ocr python3-pip python3-venv
 ```
 
-### Step 12 — Install the Python libraries
+### Step 10. Create a virtual environment and install the libraries
 
-🖥️ **COMMAND — paste the whole block; it handles both cases automatically:**
+Command:
 
 ```bash
-python3 -m pip install pymupdf pytesseract pdf2image pillow \
-  || python3 -m pip install --break-system-packages pymupdf pytesseract pdf2image pillow
+python3 -m venv ~/.venvs/va-claim-prep-kit
+source ~/.venvs/va-claim-prep-kit/bin/activate
+python3 -m pip install pymupdf pytesseract pillow numpy
 ```
 
-Newer Ubuntu versions reject the plain install with an "externally managed
-environment" error. The second half of that block retries with the flag that
-fixes it, so **you don't have to work out which case you're in** — just paste it.
-
-<details>
-<summary><strong>Optional: use a virtual environment instead</strong> (click to expand — most people don't need this)</summary>
-
-If you'd rather keep these libraries isolated from your system Python:
-
-🖥️ **COMMAND:**
+In every new terminal, activate the environment before you run the kit:
 
 ```bash
-sudo apt install -y python3-venv
-python3 -m venv ~/.venvs/redact
-source ~/.venvs/redact/bin/activate
-python3 -m pip install pymupdf pytesseract pdf2image pillow
+source ~/.venvs/va-claim-prep-kit/bin/activate
 ```
 
-⚠️ **If you use the venv route, you must run this line in every new terminal
-before running `redact.py`:**
+To make that automatic, run this once:
 
 ```bash
-source ~/.venvs/redact/bin/activate
+echo 'source ~/.venvs/va-claim-prep-kit/bin/activate' >> ~/.bashrc
 ```
 
-To make that automatic, run this once instead:
+## Part 4. Verify the install
 
-```bash
-echo 'source ~/.venvs/redact/bin/activate' >> ~/.bashrc
-```
+Run these one at a time and read the output.
 
-</details>
+### Step 11. Check Tesseract
 
----
-
-## PART 5 — VERIFY EVERYTHING
-
-**Run these one at a time and read the output** — that's the whole point of this
-part, so they are deliberately not merged into one block.
-
-### Step 13 — Check Tesseract
-
-🖥️ **COMMAND:**
+Command:
 
 ```bash
 tesseract --version
 ```
 
-Should print a version number, for example `tesseract 5.3.0`.
+This should print a version number, for example `tesseract 5.3.4`.
 
-### Step 14 — Check the Python libraries
+### Step 12. Check the Python libraries
 
-🖥️ **COMMAND:**
-
-```bash
-python3 -c "import fitz, pytesseract, pdf2image, PIL; print('all libraries OK')"
-```
-
-Must print exactly `all libraries OK`. If it names a missing module, go back to
-Step 12.
-
-### Step 15 — Verify the redaction tool actually works
-
-The kit ships with a test suite that runs against **synthetic fake-identity
-fixtures** — it never touches your real records.
-
-🖥️ **COMMAND — run from inside the kit folder:**
+Command, with the virtual environment active:
 
 ```bash
-cd ~/va-claim-kit && python3 test_redact.py
+python3 -c "import fitz, pytesseract, PIL; print('all libraries OK')"
 ```
 
-This is the honest way to confirm the tool works on *your* machine, with *your*
-Tesseract version, before you trust it with anything real. **If tests fail, fix
-that before redacting anything.**
+This must print `all libraries OK`. If it names a missing module, go back
+to Step 10. The package name is `pymupdf`. The import name is `fitz`.
 
----
+### Step 13. Run the redaction tests
 
-## PART 6 — SET UP YOUR WORKING FOLDER
+The kit ships with a test suite that uses synthetic fake-identity
+fixtures. It does not open your real records.
 
-### Step 16 — Create the folder and go to it
-
-🖥️ **COMMAND:**
+Command, from inside the kit folder, with the virtual environment active:
 
 ```bash
-mkdir -p ~/va-claim-kit && cd ~/va-claim-kit && pwd
+cd ~/va-claim-prep-kit && python3 test_redact.py
 ```
 
-`pwd` prints the full path so you can see exactly where you are.
+If tests fail, fix that before redacting anything real.
 
-Keep the whole `va-claim-kit` folder together — the scripts create their working
-folders next to themselves, and the prompts refer to those paths.
-
-### Step 17 — Get the kit files and your PDFs into WSL
-
-🖥️ **COMMAND — opens this exact folder in Windows File Explorer:**
+Optional live check of the rating-schedule download, when you have a
+network connection:
 
 ```bash
-cd ~/va-claim-kit && explorer.exe .
+python3 test_fetch_38cfr.py
 ```
 
-✋ **MANUAL STEP (not a command):** A normal Windows Explorer window opens. Drag
-the kit files (and later your PDFs) into it.
+If the machine is offline, that script prints SKIP and exits 0.
 
-> **This replaces the old "figure out your username and paste a path" step.** You
-> no longer need to know your Ubuntu username or your distro name — the command
-> opens the right folder for you.
+## Part 5. Set up the working folder
 
-<details>
-<summary><strong>If <code>explorer.exe</code> doesn't work</strong> (click to expand)</summary>
+### Step 14. Create the folder
 
-🖥️ **COMMAND — prints the exact Windows path to paste into File Explorer's
-address bar:**
+Command:
 
 ```bash
-echo "\\\\wsl.localhost\\$WSL_DISTRO_NAME\\home\\$USER\\va-claim-kit"
+mkdir -p ~/va-claim-prep-kit && cd ~/va-claim-prep-kit && pwd
 ```
 
-This fills in your real distro name and username automatically — copy the line it
-prints, paste it into the File Explorer address bar, and press Enter.
+`pwd` prints the full path.
 
-</details>
+Keep the whole `va-claim-prep-kit` folder together. The scripts create
+their working folders next to themselves, and the prompts refer to those
+paths.
 
-<details>
-<summary><strong>Prefer to copy the files with a command instead of dragging?</strong> (click to expand)</summary>
+### Step 15. Get the kit files into WSL
 
-🖥️ **COMMAND — lists your Windows user folders so you can see your Windows
-username:**
+Command, opens this folder in Windows File Explorer:
+
+```bash
+cd ~/va-claim-prep-kit && explorer.exe .
+```
+
+Manual step: a Windows Explorer window opens. Drag the kit files into it.
+Later you will drag PDFs into `originals/`.
+
+If `explorer.exe` does not work, print the Windows path and paste it into
+File Explorer:
+
+```bash
+echo "\\\\wsl.localhost\\$WSL_DISTRO_NAME\\home\\$USER\\va-claim-prep-kit"
+```
+
+To copy from Windows Downloads instead of dragging:
 
 ```bash
 ls /mnt/c/Users/
 ```
 
-🖥️ **COMMAND — copies a downloaded kit from your Windows Downloads folder:**
-
 ```bash
-cp -r "/mnt/c/Users/WINDOWSNAME/Downloads/va-claim-kit/." ~/va-claim-kit/
+cp -r "/mnt/c/Users/WINDOWSNAME/Downloads/va-claim-prep-kit/." ~/va-claim-prep-kit/
 ```
 
-**Replace `WINDOWSNAME`** with your Windows username from the command above.
+Replace `WINDOWSNAME` with the Windows username from the first command.
 
-</details>
+### Step 16. First run of the redaction tool
 
-### Step 18 — First run of the redaction tool
-
-🖥️ **COMMAND:**
+Command, with the virtual environment active:
 
 ```bash
-cd ~/va-claim-kit && python3 redact.py
+cd ~/va-claim-prep-kit && python3 redact.py
 ```
 
-✋ **MANUAL STEP (not a command):** The script prints its disclaimer and waits.
-**Type `I UNDERSTAND` and press Enter** to continue. It will not proceed
-otherwise — that's deliberate.
+Manual step: the script prints its disclaimer and waits. Type
+`I UNDERSTAND` and press Enter. It will not continue otherwise.
 
-It then creates an `originals/` folder and tells you exactly where it is,
-including the `\\wsl.localhost\` path if you're on WSL.
+It then creates an `originals/` folder and prints the path, including the
+`\\wsl.localhost\` path if you are on WSL.
 
-🖥️ **COMMAND — opens the `originals/` folder so you can drag your PDFs in:**
+Command, opens the `originals/` folder:
 
 ```bash
-explorer.exe ~/va-claim-kit/originals
+explorer.exe ~/va-claim-prep-kit/originals
 ```
 
-Then run Step 18's command again to process them.
+Put the PDFs in that folder, then run the redact command again.
 
----
+## Mac setup
 
-## MAC — SHORTER SETUP (no WSL)
+### Step M1. Install Homebrew
 
-### Step M1 — Install Homebrew
-
-🖥️ **COMMAND:**
+Command:
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 ```
 
-Skip this if you already have Homebrew. Verify the current command at
-https://brew.sh if it fails.
+Skip this if Homebrew is already installed. If the command fails, check
+https://brew.sh.
 
-✋ **MANUAL STEP (not a command):** Homebrew asks for your Mac password and may
-prompt you to install Apple's Command Line Tools. Say yes and let it finish.
+Manual step: Homebrew asks for the Mac password and may prompt to install
+Apple's Command Line Tools. Accept that and let it finish.
 
-🖥️ **COMMAND — on Apple Silicon Macs, add Homebrew to your PATH in this session:**
+Command, on Apple Silicon Macs, add Homebrew to PATH in this session:
 
 ```bash
 eval "$(/opt/homebrew/bin/brew shellenv)"
 ```
 
-### Step M2 — Install the tools
+### Step M2. Install Tesseract and the Python libraries
 
-🖥️ **COMMAND — paste the whole block:**
-
-```bash
-brew install tesseract poppler node
-python3 -m pip install pymupdf pytesseract pdf2image pillow \
-  || python3 -m pip install --break-system-packages pymupdf pytesseract pdf2image pillow
-```
-
-### Step M3 — Install Claude Code
-
-> ⚠️ **Confirm the current install command** at https://docs.claude.com before
-> running this.
-
-🖥️ **COMMAND:**
+Command:
 
 ```bash
-npm install -g @anthropic-ai/claude-code
+brew install tesseract python
+python3 -m venv ~/.venvs/va-claim-prep-kit
+source ~/.venvs/va-claim-prep-kit/bin/activate
+python3 -m pip install pymupdf pytesseract pillow numpy
 ```
 
-### Step M4 — Log in
+Activate that environment in every new terminal before running the kit.
 
-🖥️ **COMMAND:**
+### Step M3. Install Claude Code
+
+Confirm the current command at
+https://docs.anthropic.com/en/docs/claude-code/setup
+before you run it.
+
+Command:
+
+```bash
+curl -fsSL https://claude.ai/install.sh | bash
+```
+
+### Step M4. Log in
+
+Command:
 
 ```bash
 claude
 ```
 
-✋ **MANUAL STEP (not a command):** Authorize in the browser when prompted, then
-type `/exit` in Claude Code to leave.
+Manual step: authorize in the browser when prompted, then type `/exit`.
 
-### Step M5 — Verify (run one at a time and read each result)
+### Step M5. Verify
 
-🖥️ **COMMAND:**
+Run one at a time, with the virtual environment active:
 
 ```bash
 tesseract --version
 ```
 
-🖥️ **COMMAND:**
-
 ```bash
-python3 -c "import fitz, pytesseract, pdf2image, PIL; print('all libraries OK')"
+python3 -c "import fitz, pytesseract, PIL; print('all libraries OK')"
 ```
 
-🖥️ **COMMAND:**
-
 ```bash
-cd ~/va-claim-kit && python3 test_redact.py
+cd ~/va-claim-prep-kit && python3 test_redact.py
 ```
 
-### Step M6 — First run
+### Step M6. First run
 
-🖥️ **COMMAND:**
-
-```bash
-cd ~/va-claim-kit && python3 redact.py
-```
-
-✋ **MANUAL STEP (not a command):** Type `I UNDERSTAND` when prompted.
-
-🖥️ **COMMAND — opens the `originals/` folder in Finder:**
+Command:
 
 ```bash
-open ~/va-claim-kit/originals
+cd ~/va-claim-prep-kit && python3 redact.py
 ```
 
----
+Manual step: type `I UNDERSTAND` when prompted.
 
-## LINUX — SHORTER SETUP (no WSL)
+Command, opens the `originals/` folder in Finder:
 
-Debian/Ubuntu commands shown. Adjust the package manager for your distro
-(`dnf`, `pacman`, etc.).
+```bash
+open ~/va-claim-prep-kit/originals
+```
 
-### Step L1 — Install the system tools
+## Linux setup
 
-🖥️ **COMMAND — paste the whole block:**
+Debian and Ubuntu commands are shown. Adjust the package manager for
+another distro (`dnf`, `pacman`, and so on).
+
+### Step L1. Install Tesseract and the Python libraries
+
+Command:
 
 ```bash
 sudo apt update
-sudo apt install -y tesseract-ocr poppler-utils python3-pip curl
-python3 -m pip install pymupdf pytesseract pdf2image pillow \
-  || python3 -m pip install --break-system-packages pymupdf pytesseract pdf2image pillow
+sudo apt install -y tesseract-ocr python3-pip python3-venv curl
+python3 -m venv ~/.venvs/va-claim-prep-kit
+source ~/.venvs/va-claim-prep-kit/bin/activate
+python3 -m pip install pymupdf pytesseract pillow numpy
 ```
 
-### Step L2 — Install Node.js
+### Step L2. Install Claude Code
 
-🖥️ **COMMAND — paste the whole block (same nvm method as Part 2):**
+Confirm the current command at
+https://docs.anthropic.com/en/docs/claude-code/setup
+
+Command:
 
 ```bash
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
-export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-nvm install --lts
-nvm use --lts
+curl -fsSL https://claude.ai/install.sh | bash
 ```
 
-> ⚠️ **Verify the `v0.40.1` version number** at https://github.com/nvm-sh/nvm.
+### Step L3. Log in
 
-### Step L3 — Install Claude Code
-
-> ⚠️ **Confirm the current install command** at https://docs.claude.com.
-
-🖥️ **COMMAND:**
-
-```bash
-npm install -g @anthropic-ai/claude-code
-```
-
-### Step L4 — Log in
-
-🖥️ **COMMAND:**
+Command:
 
 ```bash
 claude
 ```
 
-✋ **MANUAL STEP (not a command):** Authorize in the browser, then type `/exit`.
+Manual step: authorize in the browser, then type `/exit`.
 
-### Step L5 — Verify (run one at a time and read each result)
+### Step L4. Verify
 
-🖥️ **COMMAND:**
+Run one at a time, with the virtual environment active:
 
 ```bash
 tesseract --version
 ```
 
-🖥️ **COMMAND:**
-
 ```bash
-python3 -c "import fitz, pytesseract, pdf2image, PIL; print('all libraries OK')"
+python3 -c "import fitz, pytesseract, PIL; print('all libraries OK')"
 ```
 
-🖥️ **COMMAND:**
-
 ```bash
-cd ~/va-claim-kit && python3 test_redact.py
+cd ~/va-claim-prep-kit && python3 test_redact.py
 ```
 
-### Step L6 — First run
+### Step L5. First run
 
-🖥️ **COMMAND:**
+Command:
 
 ```bash
-cd ~/va-claim-kit && python3 redact.py
+cd ~/va-claim-prep-kit && python3 redact.py
 ```
 
-✋ **MANUAL STEP (not a command):** Type `I UNDERSTAND` when prompted.
+Manual step: type `I UNDERSTAND` when prompted.
 
----
-
-## QUICK REFERENCE — everyday commands
+## Everyday commands
 
 | Command | What it does |
 |---|---|
-| `cd ~/va-claim-kit` | Go to the kit folder |
+| `cd ~/va-claim-prep-kit` | Go to the kit folder |
+| `source ~/.venvs/va-claim-prep-kit/bin/activate` | Activate the Python environment |
 | `claude` | Start Claude Code in the current folder |
-| `/exit` | Quit Claude Code (type inside Claude Code) |
+| `/exit` | Quit Claude Code |
 | `python3 redact.py` | Run the redaction tool |
-| `python3 test_redact.py` | Run the redaction tests (fake fixtures only) |
-| `python3 fetch_38cfr.py` | Download the VA rating schedule locally |
+| `python3 test_redact.py` | Run the redaction tests |
+| `python3 fetch_38cfr.py` | Download the VA rating schedule |
+| `python3 test_fetch_38cfr.py` | Smoke-test the rating-schedule download |
 | `ls` | List files in the current folder |
-| `pwd` | Show the current folder's full path |
-| `source ~/.bashrc` | Fix "command not found" right after an install |
-| `explorer.exe .` | (WSL) Open the current folder in Windows File Explorer |
-| `wsl -l -v` | (PowerShell) List your installed WSL distros |
+| `pwd` | Show the current folder path |
+| `source ~/.bashrc` | Reload shell settings after an install |
+| `explorer.exe .` | On WSL, open the current folder in File Explorer |
+| `wsl -l -v` | In PowerShell, list installed WSL distros |
 
----
+## File locations on WSL
 
-## FILE LOCATIONS (easy to forget on WSL)
-
-🖥️ **COMMAND — prints your own WSL folder as Windows sees it:**
+Command, prints the WSL home folder as Windows sees it:
 
 ```bash
 echo "\\\\wsl.localhost\\$WSL_DISTRO_NAME\\home\\$USER"
 ```
 
-- **Your WSL files, seen from Windows:** run the command above (it fills in your
-  real distro name and username)
-- **Your Windows files, seen from WSL:** `/mnt/c/Users/YourWindowsName/`
-- Keep working files **inside WSL** (`~/va-claim-kit`), not in `/mnt/c/`. Working
-  across the `/mnt/c/` boundary is dramatically slower, and OCR on hundreds of
-  pages is slow enough already.
+- WSL files, seen from Windows: run the command above
+- Windows files, seen from WSL: `/mnt/c/Users/YourWindowsName/`
+- Keep working files inside WSL (`~/va-claim-prep-kit`), not in `/mnt/c/`.
+  Work across `/mnt/c/` is much slower, and OCR on hundreds of pages is
+  already slow.
 
----
-
-## TROUBLESHOOTING
+## Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| `wsl: command not found` | Your Windows is too old. Update to Win 10 version 2004+ or Win 11. |
-| `claude: command not found` after install | Run `source ~/.bashrc`, then try again. |
-| `node: command not found` after Step 6 | Run `export NVM_DIR="$HOME/.nvm"; [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"` |
-| npm permission / `EACCES` errors | You installed Node some other way. Use the nvm block in Step 6. |
-| pip "externally managed environment" | The block in Step 12 already handles this — make sure you pasted **both** lines. |
-| `ModuleNotFoundError: No module named 'fitz'` | Re-run Step 12. The package is `pymupdf`; the import name is `fitz`. |
-| Errors about tesseract / OCR does nothing | You skipped Step 11. Run `sudo apt install -y tesseract-ocr poppler-utils`. |
-| `explorer.exe: command not found` | Use the fallback block in Step 17 to print the path instead. |
-| Can't find your files from Windows | Run the path command in FILE LOCATIONS above — it fills in your details for you. |
-| Redaction is very slow | Expected. OCR at 300 DPI on scanned records is genuinely slow — plan on minutes per large file, and let it run. |
-| `fetch_38cfr.py` fails or stops early | Not a problem with your setup — government endpoints throttle and change. It keeps what it downloaded and prints fallback instructions; the kit works without it. |
+| `wsl: command not found` | Windows is too old. Update to Windows 10 version 2004 or newer, or Windows 11. |
+| `claude: command not found` after install | Open a new terminal, or run `source ~/.bashrc`. If it still fails, check PATH on the official Claude Code setup page. |
+| pip cannot find packages after a new terminal | Activate the virtual environment from Step 10. |
+| `ModuleNotFoundError: No module named 'fitz'` | Re-run Step 10 with the environment active. The package is `pymupdf`. The import name is `fitz`. |
+| Tesseract errors, or OCR does nothing | Install Tesseract. On Ubuntu or WSL: `sudo apt install -y tesseract-ocr`. |
+| `explorer.exe: command not found` | Use the fallback path command in Step 15. |
+| Cannot find files from Windows | Run the path command under File locations on WSL. |
+| Redaction is very slow | OCR at 300 DPI on scanned records takes minutes per large file. Let it run. |
+| `fetch_38cfr.py` fails or stops early | Government endpoints throttle and change. The script keeps what it downloaded and prints fallback instructions. The kit can still run without a local copy. |
 
----
+## Items that go stale
 
-## THINGS TO VERIFY AGAINST OFFICIAL SOURCES (they change)
+Check these against the official sources rather than trusting this file:
 
-These will go stale before anything else in this guide does. Check them rather
-than trusting this file:
-
-- **The Claude Code install command** (Steps 8, M3, L3) — https://docs.claude.com
-- **The nvm version number** (Steps 6, L2) — https://github.com/nvm-sh/nvm
-- **The Homebrew install command** (Step M1) — https://brew.sh
-- **Claude plans and pricing** — https://claude.com
-
-Everything else here has worked the same way for years.
+- Claude Code install command: https://docs.anthropic.com/en/docs/claude-code/setup
+- Homebrew install command: https://brew.sh
+- Claude plans and pricing: https://claude.com

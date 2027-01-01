@@ -1,252 +1,223 @@
 # VA Claim Prep Kit
 
-A toolkit for veterans to organize their medical records, understand the VA
-rating system, prepare a disability claim, and get ready for C&P exams — using
-Claude Code to do the heavy lifting on your own computer.
+A set of tools for organizing medical records, reading the VA rating
+schedule, preparing a disability claim, and getting ready for C&P exams.
+Claude Code does the record review on your computer. You still decide what
+to claim, and you still file with a real representative.
 
-Built by a veteran who went through the process. Shared so the next person's
-version is easier.
+I built this after going through the claim process myself. I'm sharing it
+so the next person has an easier start.
 
----
+## Limits
 
-## READ THIS FIRST — HONEST LIMITS
+This kit helps you organize evidence and prepare to speak for yourself.
+It does not do the following:
 
-This kit helps you **organize evidence** and **prepare to advocate for
-yourself**. It does NOT do any of the following, and you should not expect it
-to:
+- It is not a lawyer or an accredited Veterans Service Officer (VSO), and
+  it does not replace one. For filing, and especially for denied, appealed,
+  or complex claims, work with an accredited VSO (free) or a VA-accredited
+  attorney. Find an accredited representative at
+  https://www.va.gov/get-help-from-accredited-representative/
 
-- **It is NOT a lawyer or an accredited Veterans Service Officer (VSO), and it
-  does not replace one.** For filing — and especially for denied, appealed, or
-  complex claims — work with a real accredited VSO (free) or a VA-accredited
-  attorney. At best this kit helps you walk in better prepared. Find an
-  accredited representative at https://www.va.gov/get-help-from-accredited-representative/
+- It does not guarantee any rating or any outcome. Rating decisions are
+  made by VA raters applying 38 CFR to your evidence and exam results.
 
-- **It does NOT guarantee any rating, or any outcome. Nobody can.** Anyone who
-  promises you a specific percentage is lying to you. Rating decisions are made
-  by VA raters applying 38 CFR to your evidence and your exam results. No tool,
-  no prompt, and no forum post controls that.
+- It does not build the claim for you. The details that matter are the
+  ones only you can provide: what happened, when, how it affects work and
+  daily life, and what you can no longer do. A tool can organize evidence.
+  It cannot testify for you.
 
-- **It does NOT build your claim for you.** The strongest parts of any claim are
-  the specific, honest, human details only YOU can provide — what happened, when,
-  how it affects your work and your daily life, what you can no longer do. A tool
-  can organize evidence. It cannot testify for you.
+- Keep the claim truthful. A documented, accurate claim holds up better
+  than an inflated one. The VA pulls and cross-checks records on its own.
+  Anything that contradicts those records can damage the credibility of
+  the whole claim, including the parts that are real. Claim what is real
+  and document it.
 
-- **HONESTY IS THE WHOLE GAME.** A tightly documented, truthful claim beats an
-  inflated one every single time. The VA pulls and cross-checks your records
-  independently. Anything you claim that your records contradict damages the
-  credibility of your **entire** claim, including the parts that are real and
-  provable. Never exaggerate. Never fabricate. Claim what is real, and document
-  it well.
-
-- **Your conditions are real and worth getting TREATMENT for, regardless of any
-  rating.** If something hurts, if you can't sleep, if you're struggling — get
-  care for it because you deserve to feel better, not because of a percentage.
-  The rating is paperwork. Your health is not. Ongoing treatment also happens to
-  be the best documentation there is, but that is the second reason, not the
+- Get treatment for conditions that need care, whether or not a rating
+  follows. Ongoing treatment is also useful documentation, but care comes
   first.
 
-- **If you are in crisis: the Veterans Crisis Line is 988, then press 1.**
-  (Or text 838255, or chat at https://www.veteranscrisisline.net.) It is free,
-  confidential, available 24/7, and you do not need to be enrolled in VA care to
-  use it. Please use it.
+- If you are in crisis: **Veterans Crisis Line: 988, then press 1.**
+  You can also text 838255 or chat at https://www.veteranscrisisline.net.
+  The line is free, confidential, and open 24/7. You do not need to be
+  enrolled in VA care to use it.
 
----
+## Account requirements
 
-## ACCOUNT REQUIREMENTS — what this actually costs
+- This kit uses Claude Code, which requires a paid Claude account (Pro or
+  higher). There is no free tier that will run this.
 
-Read this before you start, so nothing is a surprise partway through.
+- Analyzing a full medical record set uses a lot of tokens. Military
+  medical records often run hundreds or thousands of pages.
 
-- **This kit uses Claude Code, which requires a PAID Claude account (Pro or
-  higher).** There is no free tier that will run this. If you do not already
-  have a paid subscription, you will need one.
+- You may hit your plan's usage limits. You may need a higher tier, extra
+  usage, or a wait until the usage window resets. The batch approach in
+  `prompts/ANALYSIS_PROMPT.md` processes records a few files at a time and
+  appends results to `claim_analysis.md`, so an interrupted run can resume.
 
-- **Analyzing a full medical record set is token-intensive.** Military medical
-  records routinely run hundreds or thousands of pages. Reading, extracting, and
-  cross-referencing all of that against the rating schedule consumes a lot of
-  usage.
+- Check current plans and pricing at https://claude.com. This kit is not
+  affiliated with Anthropic and cannot quote a current price.
 
-- **You may hit your plan's usage limits, and may need a higher tier or extra
-  usage to finish the full analysis in one pass.** Expect this rather than being
-  blindsided by it. Depending on the size of your record set, you may need to
-  upgrade your plan, purchase additional usage, or simply wait for your usage
-  window to reset and continue where you left off.
+## Privacy
 
-- **The batch approach in `prompts/ANALYSIS_PROMPT.md` exists partly for this
-  reason.** It processes your records a few files at a time and appends results
-  to `claim_analysis.md`, so an interrupted run is resumable instead of lost.
-  That helps a great deal — but a large record set can still require an upgraded
-  plan or additional usage to get all the way through.
+- When Claude Code analyzes records, the content of those records is sent
+  to Anthropic's servers. The model runs remotely. The analysis is not
+  purely local.
 
-- **Check current plans and pricing at https://claude.com** — this kit is not
-  affiliated with Anthropic, cannot quote you a price, and any number written
-  here would be out of date. Go look at the current plans yourself.
+- Redact records first with the included tool, then analyze the redacted
+  copies. The analysis needs conditions and dates. It does not need your
+  SSN, name, date of birth, DOD ID, or address.
 
-Budget accordingly, and know that you can stop, top up, and resume.
+- `redact.py` runs on your machine and makes no network calls. Values you
+  type at its prompts stay in memory for that run and are not written to
+  disk.
 
----
+- Redaction is not perfect. It cannot read handwriting. It can miss typed
+  text on poor scans, stamps, barcodes, and letterhead.
+  **Open every output page before you share or upload a file.**
+  See `REDACT_README.md` for the full limits.
 
-## PRIVACY — read this too
+- Keep unredacted originals somewhere safe and separate. Do not upload
+  them.
 
-- **When Claude Code analyzes your records, the CONTENT of those records is sent
-  to Anthropic's servers to be processed. It is not purely local.** This is how
-  Claude Code works — the model runs remotely. Understand that before you point
-  it at anything.
-
-- **REDACT your records FIRST with the included tool, then analyze the redacted
-  copies.** The analysis needs your *conditions and dates*. It does not need
-  your SSN, your name, your date of birth, your DOD ID, or your address. Strip
-  those out and the analysis is just as good.
-
-- **`redact.py` runs entirely on your machine and transmits nothing.** It makes
-  no network calls. What you type at its prompts is held in memory for that run
-  only and is never written to disk.
-
-- **But it is NOT perfect, and you must verify.** It cannot read handwriting. It
-  can miss typed text on poor scans, stamps, barcodes, and letterhead. **You must
-  open and visually check every page of every redacted file before you trust it
-  or share it with anything or anyone.** See `REDACT_README.md` for its full
-  limits.
-
-- Keep your unredacted originals somewhere safe and separate. Never upload them
-  anywhere.
-
----
-
-## WHAT'S IN THE KIT
+## Files in the kit
 
 | File | What it is |
 |---|---|
-| `README.md` | This file. The overview and the honest framing above. Start here. |
-| `SETUP_GUIDE.md` | Zero to running: WSL (Windows), Node.js, Claude Code, and the redaction dependencies. You do this once. Mac and Linux have shorter paths. |
-| `redact.py` | The local PII redaction tool. Removes typed name, SSN, DOB, DOD ID, phone, and address from your record PDFs, entirely on your machine. You verify every page. |
-| `REDACT_README.md` | Full documentation for `redact.py` — what it catches, what it misses, how to verify, and how to tune it. Read this before trusting output. |
-| `test_redact.py` | The redaction tool's test suite, run against synthetic fake-identity fixtures. Lets you confirm the tool works on your machine without touching real records. |
-| `fetch_38cfr.py` | Downloads 38 CFR Part 4 (the VA rating schedule) from the official eCFR government API into a local `38cfr_part4/` folder, so the analysis can read it locally. |
-| `prompts/ANALYSIS_PROMPT.md` | The master prompt. Turns Claude Code into a VSO-style analyst that inventories your redacted records, extracts every documented condition, cross-references the rating schedule, and produces `claim_analysis.md`. |
-| `prompts/CP_EXAM_PREP_PROMPT.md` | The C&P exam prep prompt. Walks you condition by condition through the actual rating criteria so you can describe your real symptoms accurately — never so you can inflate them. |
-| `LICENSE` | MIT, plus a no-warranty / not-legal-advice note. |
-| `.gitignore` | Protects you from accidentally committing your own medical records or PII to a public repository. Do not delete it. |
+| `README.md` | Overview, limits, and workflow. Start here. |
+| `SETUP_GUIDE.md` | Setup for WSL on Windows, plus shorter Mac and Linux paths. You do this once. |
+| `redact.py` | Local PII redaction for record PDFs. Removes typed name, SSN, DOB, DOD ID, phone, and address. You still check every page. |
+| `REDACT_README.md` | Redaction tool details: what it catches, what it misses, how to verify, and how to tune it. |
+| `test_redact.py` | Redaction tests on synthetic fixtures. Use this to confirm the tool works on your machine. |
+| `fetch_38cfr.py` | Downloads 38 CFR Part 4 from the eCFR API into `38cfr_part4/`. |
+| `test_fetch_38cfr.py` | Small live check that the eCFR download path works. Skips if the machine is offline. |
+| `prompts/ANALYSIS_PROMPT.md` | Prompt for Claude Code. Inventories redacted records, extracts documented conditions, checks them against the rating schedule, and writes `claim_analysis.md`. |
+| `prompts/CP_EXAM_PREP_PROMPT.md` | Prompt for C&P exam prep. Walks through documented conditions against the rating criteria so you can describe real symptoms accurately. |
+| `LICENSE` | MIT license, plus a no-warranty and not-legal-advice notice. |
+| `.gitignore` | Keeps medical records and analysis output out of git. Do not delete it. |
 
-Two folders get created for you when you run the tools: `originals/` (your
-unredacted PDFs go here) and `redacted_output/` (results land here). Both are
-already in `.gitignore`.
+The tools create `originals/` for unredacted PDFs and `redacted_output/`
+for results. Both folders are already in `.gitignore`.
 
----
+## Workflow
 
-## THE WORKFLOW
+### Step 1. Set up (once)
 
-### Step 1 — SET UP (once)
-Follow `SETUP_GUIDE.md`. Install WSL if you're on Windows, then Node.js, Claude
-Code, and the redaction dependencies. Roughly 30–60 minutes, mostly waiting on
+Follow `SETUP_GUIDE.md`. On Windows, install WSL, then Claude Code and the
+redaction dependencies. Mac and Linux skip WSL. Setup is mostly waiting on
 downloads. Confirm you have a paid Claude account before you start.
 
-### Step 2 — GATHER your records
-Request your complete military medical record. Depending on your situation that
-means MHS GENESIS, your MTF's records office, TRICARE, a records request to the
-NPRC, and/or your VA health records via https://www.va.gov/health-care/get-medical-records/
-Put every PDF in one place. More complete is better — gaps in the record are the
-single most common reason a real condition doesn't get rated.
+### Step 2. Gather records
 
-### Step 3 — REDACT and VERIFY
-Put your PDFs in the `originals/` folder and run:
+Request the complete military medical record. Depending on your situation
+that can mean MHS GENESIS, the MTF records office, TRICARE, an NPRC
+request, and VA health records via
+https://www.va.gov/health-care/get-medical-records/.
+Put every PDF in one place. Gaps in the record are a common reason a real
+condition does not get rated.
+
+### Step 3. Redact and verify
+
+Put the PDFs in `originals/` and run:
+
 ```
 python3 redact.py
 ```
-It prints a disclaimer, asks you to type `I UNDERSTAND`, prompts for the
-identifiers to remove, and writes redacted copies to `redacted_output/`.
 
-**Then verify.** Open every output file and look at every page — especially
-handwriting, signatures, poor-quality scans, and anything the run's report
-flagged as low-confidence or fuzzy-matched. This step is not optional and it is
-not something the tool can do for you. Keep your unredacted originals safe and
+The script prints a disclaimer, asks you to type `I UNDERSTAND`, prompts
+for the identifiers to remove, and writes redacted copies to
+`redacted_output/`.
+
+**Open every output page before you share or upload a file.**
+Check handwriting, signatures, poor scans, and anything the run flagged as
+low-confidence or fuzzy-matched. Keep unredacted originals safe and
 separate.
 
-### Step 4 — FETCH the rating schedule
+### Step 4. Fetch the rating schedule
+
 ```
 python3 fetch_38cfr.py
 ```
-Downloads 38 CFR Part 4 into `38cfr_part4/` — about 100 files, one per section.
 
-Give it time: it's paced so the government server doesn't throttle it, which
-means roughly 5 minutes on a good day and 20+ minutes on a bad one. Run it in
-its own terminal and go do something else.
+This downloads 38 CFR Part 4 into `38cfr_part4/`, about 100 files, one per
+section.
 
-**If it fails or stops early, that's fine and it's not your setup.** It keeps
-whatever it downloaded, lists what's missing in `38cfr_part4/MANIFEST.md`, and
-prints fallback instructions. You can re-run it later, or just skip it — Claude
-Code can look the criteria up on ecfr.gov live during the analysis instead. It's
-slower and uses more tokens that way, but it works.
+The download is paced so the government server is less likely to throttle
+it. Plan on about 5 minutes on a good day and 20 or more on a slow one.
 
-### Step 5 — ANALYZE
+If it fails or stops early, it keeps what it downloaded, lists missing
+sections in `38cfr_part4/MANIFEST.md`, and prints fallback instructions.
+You can re-run it later, or skip it. Claude Code can look criteria up on
+ecfr.gov during analysis. That path is slower and uses more tokens.
+
+### Step 5. Analyze
+
 Start Claude Code in the kit folder, then paste the contents of
-`prompts/ANALYSIS_PROMPT.md`. Fill in the `MY CONTEXT` block first (branch,
-rank, years, separation date, BDD status, deployments and exposures, and your
-own honest rough list of what you're dealing with).
+`prompts/ANALYSIS_PROMPT.md`. Fill in the `MY CONTEXT` block first:
+branch, rank, years, separation date, BDD status, deployments and
+exposures, and a rough list of what you are dealing with.
 
-Point it at your **`redacted_output/` folder — never your originals.**
+Point it at `redacted_output/`. Do not point it at the originals.
 
-It will inventory your files and stop, propose a batch plan and stop, then work
-through the batches one at a time, appending to `claim_analysis.md`. Approve each
-step. This is the token-intensive part; see ACCOUNT REQUIREMENTS above.
+It inventories the files and stops, proposes a batch plan and stops, then
+works through the batches one at a time and appends to `claim_analysis.md`.
+Approve each step. This is the token-heavy part. See account requirements
+above.
 
-### Step 6 — DECIDE what to claim
-Read the analysis. **You** decide what to claim, and you decide honestly. Add
-the human details the records can't capture — what happened, what you can't do
-anymore, what a bad day actually looks like. This is where you, not the tool, do
-the real work. Cut anything the records don't support. A shorter honest claim is
-stronger than a long padded one.
+### Step 6. Decide what to claim
 
-### Step 7 — FILE with a VSO
-Take `claim_analysis.md` and your evidence to an **accredited VSO** and file
-through them. They are free, they do this every day, and they catch things you
-will miss. If you're still in and eligible, file **BDD 180–90 days before
-separation**. Add your dependents. Flag any qualifying exposures for PACT Act
+Read the analysis. You decide what to claim, and you keep it accurate.
+Add the details the records cannot capture: what happened, what you cannot
+do anymore, and what a bad day looks like. Cut anything the records do not
+support.
+
+### Step 7. File with a VSO
+
+Take `claim_analysis.md` and your evidence to an accredited VSO and file
+through them. VSOs are free, they do this every day, and they catch things
+you will miss. If you are still in and eligible, file BDD 180 to 90 days
+before separation. Add dependents. Flag qualifying exposures for PACT Act
 consideration.
 
-### Step 8 — PREP for your C&P exams
-When exams get scheduled, use `prompts/CP_EXAM_PREP_PROMPT.md`. It walks you
-through each documented condition against the actual rating criteria so you can
-describe your real symptoms accurately and completely.
+### Step 8. Prep for C&P exams
 
-The universal rules: describe your **worst** days honestly, not your best ones;
-don't take pain medication before a musculoskeletal exam; stop range-of-motion
-**at the pain**, don't push through it; at a mental health exam never say "I'm
-fine" out of reflex; and always describe **functional impact** — what the
-condition stops you from doing at work and at home.
+When exams are scheduled, use `prompts/CP_EXAM_PREP_PROMPT.md`. It walks
+through each documented condition against the rating criteria so you can
+describe real symptoms accurately and completely.
 
-Do not exaggerate. It is wrong, and it is self-defeating: examiners and raters
-read your whole record, and one inflated claim taints the rest.
+Describe your worst days, not your best ones. Do not take pain medication
+before a musculoskeletal exam. Stop range-of-motion testing at the pain.
+At a mental health exam, never say "I'm fine" out of reflex. Always
+describe functional impact: what the condition stops you from doing at
+work and at home.
 
-### Step 9 — READ your own results
-After your exams, request your C-file and your completed DBQs and actually read
-them against your notes. Examiners under-document things — it happens constantly
-and it is usually not malice. If something real was missed or recorded wrong,
-that is grounds for a Higher-Level Review or a supplemental claim. **A low first
-decision is not the end of the process.** Go back to your VSO with the specific
-discrepancy.
+Do not exaggerate. It is wrong, and it works against you. Examiners and
+raters read the whole record.
 
----
+### Step 9. Read your results
 
-## DISCLAIMER
+After the exams, request the C-file and completed DBQs and read them
+against your notes. Examiners miss or under-document things. If something
+real was missed or recorded wrong, that can support a Higher-Level Review
+or a supplemental claim. A low first decision is not the end of the
+process. Take the specific discrepancy back to your VSO.
 
-Provided **as-is, with no warranty of any kind**, express or implied.
+## Disclaimer
 
-This kit is **not legal advice and not medical advice**. It is not affiliated
+Provided as-is, with no warranty of any kind, express or implied.
+
+This kit is not legal advice and not medical advice. It is not affiliated
 with, endorsed by, or connected to the Department of Veterans Affairs, any
 Veterans Service Organization, or Anthropic.
 
-The author is not responsible for claim outcomes, for any personal information a
-tool in this kit fails to redact, or for how anyone chooses to use it.
+The author is not responsible for claim outcomes, for personal information
+a tool in this kit fails to redact, or for how anyone chooses to use it.
 
-**You are responsible for verifying your own redacted files before sharing them,
-and you are responsible for the accuracy and honesty of your own claim.**
+You are responsible for checking redacted files before sharing them, and
+for the accuracy of your own claim.
 
-The rating criteria discussion produced by these prompts is a research aid, not
-a legal determination. The current official text at https://www.ecfr.gov governs,
-and an accredited VSO or attorney is who should read it with you.
-
----
-
-Be honest. Document what's real. Get treatment for what's wrong. Get a real VSO.
+Rating-criteria discussion from these prompts is a research aid, not a
+legal determination. The current official text at https://www.ecfr.gov
+governs. An accredited VSO or attorney should read it with you.
 
 **Veterans Crisis Line: 988, then press 1.**

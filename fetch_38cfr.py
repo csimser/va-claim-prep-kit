@@ -1,60 +1,52 @@
 #!/usr/bin/env python3
 """
-================================================================================
-fetch_38cfr.py  —  Download the VA Schedule for Rating Disabilities locally
-================================================================================
+fetch_38cfr.py: download the VA Schedule for Rating Disabilities locally.
 
-WHAT THIS DOES:
-  Downloads 38 CFR Part 4 (the VA Schedule for Rating Disabilities, "VASRD")
-  from the official government Electronic CFR (eCFR) so Claude Code can read it
-  from your own disk instead of searching the web for every condition.
+Downloads 38 CFR Part 4 from the official eCFR so Claude Code can read it
+from disk. Part 4 is public U.S. government data.
 
-  38 CFR Part 4 is public U.S. government data — free to download and use.
+A local copy makes the analysis step faster, cheaper in tokens, and usable
+without a live lookup for every condition.
 
-WHY:
-  Having the rating schedule as local files makes the analysis step faster,
-  cheaper in tokens, more consistent, and workable offline.
+How the download works:
+  The eCFR full-text endpoints require a compressed response. A request with
+  no Accept-Encoding header returns HTTP 406. This script asks for gzip or
+  deflate and decodes the body to plain XML before saving it.
 
-HOW IT WORKS (and why it is written this way):
-  The eCFR API will not return all of Part 4 in one request — Part 4 is very
-  large and the whole-part endpoint returns a 503 (this was tested, it is not a
-  guess). It also rejects "today's date" if today is later than the title's most
-  recent published issue date. So this script:
+  The API also rejects "today's date" when today is later than Title 38's
+  most recent published issue date. So the script:
 
-    1. Asks the API which issue date Title 38 is actually available for.
-    2. Downloads the Title 38 structure and walks it to list every section
-       inside Part 4 (about 100 sections).
-    3. Downloads each section individually — which works reliably — into
-       38cfr_part4/, plus a combined single file for convenience.
+    1. Asks which issue date Title 38 is available for.
+    2. Downloads the Title 38 structure and lists every section in Part 4
+       (about 100 sections, plus the appendices).
+    3. Downloads each section into 38cfr_part4/, plus one combined file.
 
---------------------------------------------------------------------------------
-HONEST NOTES:
-  - The eCFR is the authoritative, continuously-updated source. This script
-    pulls from its public API. Government endpoints do change; if the download
-    fails, read the FALLBACK instructions it prints, or just let Claude Code
-    search ecfr.gov live during analysis. The kit works either way.
-  - Regulations change. Whatever you download is a DATED SNAPSHOT. For any real
-    filing, the current official text at https://www.ecfr.gov is what governs.
-    Re-run this before relying on an old copy.
-  - This script only downloads public regulation text. It sends no personal
-    information anywhere. It does not read your records.
---------------------------------------------------------------------------------
+Notes:
+  - The eCFR is the official source. Endpoints change. If the download
+    fails, use the fallback instructions the script prints, or have Claude
+    Code look criteria up on ecfr.gov during analysis.
+  - Whatever you download is a dated snapshot. For a filing, the current
+    text at https://www.ecfr.gov governs. Re-run this before relying on an
+    old copy.
+  - This script downloads public regulation text only. It sends no personal
+    information and does not read your records.
 
-USAGE:
+Usage:
   python3 fetch_38cfr.py
 
-  Saves into a folder called `38cfr_part4` next to this script.
-================================================================================
+Saves into a folder called 38cfr_part4 next to this script.
 """
 
+import gzip
+import json
 import os
 import re
 import sys
-import json
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(SCRIPT_DIR, "38cfr_part4")
@@ -68,38 +60,34 @@ CHAPTER = "I"
 PART = "4"
 
 USER_AGENT = "Mozilla/5.0 (VA Claim Prep Kit; local personal use)"
+# The full-text endpoints reject requests that do not allow compression.
+ACCEPT_ENCODING = "gzip, deflate"
 
-# Two different timeouts on purpose. The structure document is ~1 MB and is
-# worth waiting on; an individual section is small, so if it has not answered
-# in 45s the server is throttling or stalling us and waiting longer just burns
-# the user's afternoon.
+# Two timeouts: the structure document is about 1 MB and is worth waiting
+# on. A single section is small, so 45s without an answer usually means
+# the server is throttling.
 TIMEOUT = 120
 SECTION_TIMEOUT = 45
 
-# Circuit breaker. If this many sections fail in a row, the server is refusing
-# us, not hiccupping. Stop, keep what was downloaded, and print the fallback
-# instructions -- rather than grinding through 100 more timeouts.
+# If this many sections fail in a row, stop, keep what downloaded, and
+# print the fallback instructions.
 MAX_CONSECUTIVE_FAILURES = 6
 
-# The eCFR throttles rapid sequential requests. Measured behaviour: a burst of
-# back-to-back section requests starts returning 429/503 after a handful, even
-# though each of those same sections downloads fine on its own a moment later.
-# So: pause between requests, back off generously, and sweep the failures again
-# at the end. Being slow and finishing beats being fast and losing sections.
+# The eCFR throttles rapid sequential requests. A burst of back-to-back
+# section requests can return 429/503 even when the same sections download
+# a moment later. Pause between requests, back off, and sweep failures at
+# the end.
 RETRIES = 4
 BACKOFF = 4.0         # seconds, multiplied by the attempt number
 PAUSE = 1.0           # between successful requests
 
-# Retry sweeps for whatever failed the first time round. Measured behaviour:
-# the sections that get refused are the BIGGEST ones (§ 4.71a, the
-# musculoskeletal schedule, is ~124 KB), and those are also the ones a veteran
-# is most likely to actually need. One sweep recovered 4 of 6; the two biggest
-# needed longer. So sweep several times with a longer wait each round.
+# Sections that fail first are often the largest ones, including section
+# 4.71a. Sweep more than once, with a longer wait each round.
 SWEEP_ROUNDS = 3
 SWEEP_PAUSE = 5.0     # base wait; round N waits SWEEP_PAUSE * N
 
-# Sections whose label says [Reserved] have no content by definition -- failing
-# to download one is not a real loss and should not be reported as if it were.
+# Labels marked [Reserved] have no content. A failed download of one of
+# those is not a missing rating rule.
 RESERVED_MARKER = "[Reserved]"
 
 
@@ -107,19 +95,39 @@ RESERVED_MARKER = "[Reserved]"
 # HTTP
 # ---------------------------------------------------------------------------
 
+def decode_body(raw, encoding):
+    """Return plain response bytes for gzip, deflate, or identity."""
+    enc = (encoding or "").lower().strip()
+    if enc in ("gzip", "x-gzip") or raw.startswith(b"\x1f\x8b"):
+        return gzip.decompress(raw)
+    if enc == "deflate":
+        try:
+            return zlib.decompress(raw)
+        except zlib.error:
+            return zlib.decompress(raw, -zlib.MAX_WBITS)
+    return raw
+
+
 def fetch(url, timeout=TIMEOUT):
-    """GET a URL, returning bytes. Raises on failure."""
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    """GET a URL and return decoded bytes. Raises on failure."""
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": USER_AGENT,
+            "Accept-Encoding": ACCEPT_ENCODING,
+        },
+    )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read()
+        raw = resp.read()
+        encoding = resp.headers.get("Content-Encoding")
+    return decode_body(raw, encoding)
 
 
 def fetch_retry(url, tries=RETRIES, label="", timeout=TIMEOUT):
-    """GET with patient retries.
+    """GET with retries.
 
-    Returns (bytes, None) on success or (None, reason) on failure. The reason
-    is always returned rather than swallowed -- a silent "FAILED" tells the
-    user nothing about whether to retry, wait, or give up.
+    Returns (bytes, None) on success or (None, reason) on failure. The
+    reason is returned so the user can tell whether to retry, wait, or stop.
     """
     last = "unknown error"
     for attempt in range(1, tries + 1):
@@ -127,8 +135,7 @@ def fetch_retry(url, tries=RETRIES, label="", timeout=TIMEOUT):
             return fetch(url, timeout=timeout), None
         except urllib.error.HTTPError as e:
             last = f"HTTP {e.code} {e.reason}"
-            # 429 (throttled) and 5xx are worth retrying. Other 4xx are not --
-            # a 404 will still be a 404 in four seconds.
+            # 429 and 5xx are worth retrying. Other 4xx codes are not.
             if 400 <= e.code < 500 and e.code != 429:
                 break
         except urllib.error.URLError as e:
@@ -143,7 +150,7 @@ def fetch_retry(url, tries=RETRIES, label="", timeout=TIMEOUT):
 
 
 # ---------------------------------------------------------------------------
-# Step 1 — which date is Title 38 actually available for?
+# Step 1: which date is Title 38 available for?
 # ---------------------------------------------------------------------------
 
 def get_issue_date():
@@ -177,7 +184,7 @@ def get_issue_date():
 
 
 # ---------------------------------------------------------------------------
-# Step 2 — list every section inside Part 4
+# Step 2: list every section inside Part 4
 # ---------------------------------------------------------------------------
 
 def get_part4_sections(date):
@@ -209,8 +216,7 @@ def get_part4_sections(date):
     sections = []
 
     def walk(node):
-        # Appendices are captured too: Part 4 has appendices A/B/C which are
-        # the diagnostic-code cross-reference tables, genuinely useful here.
+        # Appendices A/B/C are the diagnostic-code tables for Part 4.
         if node.get("type") in ("section", "appendix"):
             ident = node.get("identifier")
             if ident:
@@ -223,12 +229,19 @@ def get_part4_sections(date):
 
 
 # ---------------------------------------------------------------------------
-# Step 3 — download each section
+# Step 3: download each section
 # ---------------------------------------------------------------------------
 
 def safe_filename(ident):
-    """'4.71a' -> '4.71a'; keeps things filesystem-safe on every OS."""
+    """'4.71a' -> '4.71a'; keeps the name filesystem-safe on every OS."""
     return re.sub(r"[^A-Za-z0-9._-]", "_", ident)
+
+
+def plain_label(label):
+    """Keep manifest and console labels free of typographic dashes."""
+    text = (label or "").replace("\u2014", "-").replace("\u2013", "-")
+    text = text.replace("\u2012", "-").replace("\u2015", "-")
+    return " ".join(text.split())
 
 
 def section_url(date, ident, node_type):
@@ -239,7 +252,7 @@ def section_url(date, ident, node_type):
 
 
 def _get_one(date, ident, label, node_type):
-    """Download a single section/appendix. Returns (True, text) or (False, why)."""
+    """Download a single section or appendix. Returns (True, text) or (False, why)."""
     kind = "appendix" if node_type == "appendix" else "section"
     out_path = os.path.join(OUT_DIR, f"{kind}-{safe_filename(ident)}.xml")
 
@@ -256,7 +269,7 @@ def download_sections(date, sections):
     """Download each section to its own file. Returns (ok_count, failures)."""
     ok, failures = 0, []
     total = len(sections)
-    combined = {}          # identifier -> text, so the sweep can fill gaps in place
+    combined = {}          # identifier -> text, so the sweep can fill gaps
     consecutive = 0
     aborted = False
 
@@ -266,23 +279,21 @@ def download_sections(date, sections):
 
         good, payload = _get_one(date, ident, label, node_type)
         if good:
-            combined[ident] = f"<!-- {label} -->\n{payload}"
+            combined[ident] = f"<!-- {plain_label(label)} -->\n{payload}"
             print(f"{len(payload):,} chars")
             ok += 1
             consecutive = 0
         else:
-            print(f"failed ({payload}) - will retry at the end")
+            print(f"failed ({payload}); will retry at the end")
             failures.append((ident, label, node_type))
             consecutive += 1
 
         if consecutive >= MAX_CONSECUTIVE_FAILURES:
-            # The server is refusing us. Grinding through the remaining
-            # sections would take an hour and fail every time.
-            print(f"\n  STOPPING EARLY: {consecutive} sections failed in a row.")
+            print(f"\n  Stopping early: {consecutive} sections failed in a row.")
             print("  The eCFR server is refusing or throttling this connection.")
             print("  Keeping everything downloaded so far.")
-            print("  Wait a while and run this again — it will re-download, and")
-            print("  the fallback options below work in the meantime.")
+            print("  Wait a while and run this again. It will re-download.")
+            print("  The fallback options below work in the meantime.")
             for rest in sections[i:]:
                 failures.append(rest)
             aborted = True
@@ -290,26 +301,22 @@ def download_sections(date, sections):
 
         time.sleep(PAUSE)
 
-    # --- Retry sweep --------------------------------------------------------
-    # Nearly every failure above is throttling, not a missing section. A single
-    # patient second pass reliably recovers them.
     if failures and aborted:
-        print("\n  Skipping the retry sweeps — the server is refusing us right now.")
+        print("\n  Skipping the retry sweeps. The server is refusing requests now.")
     elif failures:
         for rnd in range(1, SWEEP_ROUNDS + 1):
             if not failures:
                 break
             wait = SWEEP_PAUSE * rnd
-            print(f"\n  Retry sweep {rnd} of {SWEEP_ROUNDS} — "
-                  f"{len(failures)} section(s) left, waiting {wait:.0f}s first "
-                  f"to let throttling clear...")
+            print(f"\n  Retry sweep {rnd} of {SWEEP_ROUNDS}: "
+                  f"{len(failures)} section(s) left, waiting {wait:.0f}s first.")
             time.sleep(wait)
             still_failed = []
             for ident, label, node_type in failures:
                 print(f"    retry {ident} ...", end=" ", flush=True)
                 good, payload = _get_one(date, ident, label, node_type)
                 if good:
-                    combined[ident] = f"<!-- {label} -->\n{payload}"
+                    combined[ident] = f"<!-- {plain_label(label)} -->\n{payload}"
                     print(f"recovered ({len(payload):,} chars)")
                     ok += 1
                 else:
@@ -318,18 +325,15 @@ def download_sections(date, sections):
                 time.sleep(wait)
             failures = still_failed
 
-    # Normalise to (identifier, label) -- every path above carries node_type
-    # that the manifest does not need.
     failures = [(f[0], f[1]) for f in failures]
 
-    # Rebuild in the regulation's own order, not download order.
     combined_parts = [combined[s[0]] for s in sections if s[0] in combined]
 
     if combined_parts:
         combined_path = os.path.join(OUT_DIR, f"38cfr_part4_COMBINED_{date}.xml")
         with open(combined_path, "w", encoding="utf-8") as fh:
             fh.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
-            fh.write(f"<!-- 38 CFR Part 4 - Schedule for Rating Disabilities -->\n")
+            fh.write("<!-- 38 CFR Part 4 - Schedule for Rating Disabilities -->\n")
             fh.write(f"<!-- Snapshot of eCFR issue date {date} -->\n")
             fh.write("<PART4_SNAPSHOT>\n")
             fh.write("\n\n".join(combined_parts))
@@ -342,27 +346,27 @@ def download_sections(date, sections):
 
 
 # ---------------------------------------------------------------------------
-# Manifest + fallback text
+# Manifest and fallback text
 # ---------------------------------------------------------------------------
 
 def write_manifest(date, sections, ok, failures):
     path = os.path.join(OUT_DIR, "MANIFEST.md")
     lines = [
-        "# 38 CFR Part 4 — local snapshot",
+        "# 38 CFR Part 4 local snapshot",
         "",
-        f"- eCFR issue date of this snapshot: **{date}**",
-        f"- Sections/appendices downloaded: **{ok} of {len(sections)}**",
+        f"- eCFR issue date of this snapshot: {date}",
+        f"- Sections and appendices downloaded: {ok} of {len(sections)}",
         f"- Source: {PART4_WEB}",
         "",
-        "## IMPORTANT",
+        "## Snapshot limits",
         "",
-        "This is a DATED SNAPSHOT of a regulation that changes. It is fine for",
-        "organizing and understanding your evidence. For anything you actually",
-        "file, the current official text at https://www.ecfr.gov governs.",
+        "This is a dated snapshot of a regulation that changes. It is fine for",
+        "organizing and understanding your evidence. For anything you file,",
+        "the current official text at https://www.ecfr.gov governs.",
         "Re-run `fetch_38cfr.py` rather than trusting an old copy.",
         "",
-        "Nothing here is legal advice. An accredited VSO reads these criteria",
-        "for a living; this file does not replace one.",
+        "Nothing here is legal advice. An accredited VSO should read these",
+        "criteria with you. This file does not replace one.",
         "",
     ]
     if failures:
@@ -370,26 +374,27 @@ def write_manifest(date, sections, ok, failures):
         reserved = [(i, l) for i, l in failures if RESERVED_MARKER in l]
         if real:
             lines += [
-                "## ⚠️ MISSING SECTIONS — your copy is incomplete",
+                "## Missing sections",
                 "",
-                "These have real content and did NOT download. Anything rated",
-                "under them cannot be checked against this local copy:",
+                "These sections have real content and did not download. Anything",
+                "rated under them cannot be checked against this local copy:",
                 "",
             ]
-            lines += [f"- **{i}** {l}" for i, l in real]
+            lines += [f"- {i} {plain_label(l)}" for i, l in real]
             lines += [
                 "",
-                "Fix by re-running `fetch_38cfr.py` (the eCFR throttles large",
-                f"sections), reading them at {PART4_WEB}, or telling Claude Code",
-                "to look these up on ecfr.gov during the analysis.",
+                "Re-run `fetch_38cfr.py` (the eCFR throttles large sections),",
+                f"read them at {PART4_WEB}, or tell Claude Code to look these",
+                "up on ecfr.gov during the analysis.",
                 "",
             ]
         if reserved:
-            lines += ["## Reserved sections not downloaded (no content — nothing lost)", ""]
-            lines += [f"- {i} {l}" for i, l in reserved]
+            lines += ["## Reserved sections not downloaded", ""]
+            lines += ["These labels are marked reserved and have no content.", ""]
+            lines += [f"- {i} {plain_label(l)}" for i, l in reserved]
             lines += [""]
     lines += ["## Contents", ""]
-    lines += [f"- `{s[2]}-{safe_filename(s[0])}.xml` — {s[1]}" for s in sections]
+    lines += [f"- `{s[2]}-{safe_filename(s[0])}.xml`: {plain_label(s[1])}" for s in sections]
 
     with open(path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
@@ -397,13 +402,13 @@ def write_manifest(date, sections, ok, failures):
 
 
 def print_fallback():
-    print("\nFALLBACK OPTIONS — the kit works fine without a local copy:")
-    print("  1. Open this in a browser and use its print/download option to")
-    print("     save Part 4 into the 38cfr_part4 folder by hand:")
+    print("\nFallback options. The kit can still run without a local copy:")
+    print("  1. Open this page in a browser and save Part 4 into the")
+    print("     38cfr_part4 folder by hand:")
     print(f"       {PART4_WEB}")
-    print("  2. OR skip this step entirely. In the analysis prompt, tell Claude")
-    print("     Code to look up each condition's diagnostic code on ecfr.gov")
-    print("     directly. It works — it is just slower and uses more tokens.")
+    print("  2. Skip this step. In the analysis prompt, tell Claude Code to")
+    print("     look up each diagnostic code on ecfr.gov. That path is slower")
+    print("     and uses more tokens.")
     print(f"\n  Current API documentation: {API_DOCS}")
 
 
@@ -412,77 +417,73 @@ def print_fallback():
 def main():
     print("=" * 72)
     print("Downloading 38 CFR Part 4 (VA Schedule for Rating Disabilities)")
-    print("Source: eCFR (official U.S. government) — public domain data")
+    print("Source: eCFR, official U.S. government public data")
     print("=" * 72)
 
     os.makedirs(OUT_DIR, exist_ok=True)
 
-    print("\nStep 1 — asking eCFR which issue date Title 38 is available for")
+    print("\nStep 1: asking eCFR which issue date Title 38 is available for")
     date = get_issue_date()
     if not date:
-        print("\nCOULD NOT REACH the eCFR API. This is usually a network problem")
-        print("or a changed government endpoint — not a problem with your setup.")
+        print("\nCould not reach the eCFR API. This is usually a network problem")
+        print("or a changed government endpoint.")
         print_fallback()
         return 1
 
-    print(f"\nStep 2 — listing every section in Part {PART}")
+    print(f"\nStep 2: listing every section in Part {PART}")
     sections = get_part4_sections(date)
     if not sections:
-        print("\nCOULD NOT LIST Part 4 sections. The API structure may have changed.")
+        print("\nCould not list Part 4 sections. The API structure may have changed.")
         print_fallback()
         return 1
     n_sec = sum(1 for s in sections if s[2] == "section")
     n_app = len(sections) - n_sec
     print(f"  Found {n_sec} sections and {n_app} appendices.")
 
-    print(f"\nStep 3 — downloading {len(sections)} files")
-    print("  Deliberately paced so the eCFR doesn't throttle us. How long this")
-    print("  takes depends entirely on how busy their server is: about 5 minutes")
-    print("  on a good day, 20+ if it is throttling. Both are normal. Let it run")
-    print("  in its own terminal and go do something else.")
-    print("  You do NOT need this to finish before reading the rest of the kit.")
+    print(f"\nStep 3: downloading {len(sections)} files")
+    print("  The script pauses between requests so the eCFR is less likely to")
+    print("  throttle. Time depends on their server: about 5 minutes on a good")
+    print("  day, 20 or more if it is throttling. Let it run.")
+    print("  You can keep reading the rest of the kit while this runs.")
     ok, failures = download_sections(date, sections)
 
     write_manifest(date, sections, ok, failures)
 
     print("\n" + "=" * 72)
     if ok:
-        print(f"DONE. {ok} of {len(sections)} files saved to:")
+        print(f"Done. {ok} of {len(sections)} files saved to:")
         print(f"  {OUT_DIR}")
         if failures:
-            # A missing [Reserved] section costs nothing -- it has no content.
-            # A missing real section quietly degrades the analysis later, so
-            # separate the two and make the real ones impossible to miss.
             real = [(i, l) for i, l in failures if RESERVED_MARKER not in l]
             reserved = len(failures) - len(real)
-            print(f"\n{len(failures)} did not download — listed in MANIFEST.md.")
+            print(f"\n{len(failures)} did not download. See MANIFEST.md.")
             if reserved:
-                print(f"  {reserved} of those are [Reserved] (empty by "
-                      f"definition — nothing lost).")
+                print(f"  {reserved} of those are marked [Reserved] and have")
+                print("  no content.")
             if real:
                 print("\n" + "!" * 72)
-                print(f"  WARNING: {len(real)} REAL section(s) are MISSING from "
-                      f"your local copy:")
+                print(f"  Warning: {len(real)} section(s) with real content are")
+                print("  missing from your local copy:")
                 for ident, label in real:
-                    print(f"    - {label}")
-                print("\n  Your analysis will be incomplete for anything rated")
-                print("  under these. Do one of the following:")
-                print("    1. Re-run this script in a few minutes (the eCFR")
-                print("       throttles; the big sections are the ones it drops).")
-                print("    2. Or read them directly at:")
+                    print(f"    - {plain_label(label)}")
+                print("\n  Analysis will be incomplete for anything rated under")
+                print("  these sections. Do one of the following:")
+                print("    1. Re-run this script in a few minutes. The eCFR")
+                print("       throttles, and the large sections drop first.")
+                print("    2. Read them directly at:")
                 print(f"       {PART4_WEB}")
-                print("    3. Or tell Claude Code to look these specific")
-                print("       sections up on ecfr.gov during the analysis.")
+                print("    3. Tell Claude Code to look these sections up on")
+                print("       ecfr.gov during the analysis.")
                 print("!" * 72)
         print("\nWhen you run the analysis prompt, give Claude Code this folder")
         print("path as your local copy of the rating schedule.")
     else:
-        print("NOTHING DOWNLOADED.")
+        print("Nothing downloaded.")
         print_fallback()
     print("=" * 72)
-    print(f"\nReminder: this is a snapshot of eCFR issue date {date}.")
-    print("Regulations change. For any real filing the current text at")
-    print("ecfr.gov governs, and an accredited VSO should read it with you.")
+    print(f"\nThis is a snapshot of eCFR issue date {date}.")
+    print("Regulations change. For any filing, the current text at ecfr.gov")
+    print("governs, and an accredited VSO should read it with you.")
     return 0 if ok else 1
 
 

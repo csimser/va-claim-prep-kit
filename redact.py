@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """
-redact.py -- interactive PDF redaction for medical records.
+redact.py: interactive PDF redaction for medical records.
 
-DESIGN RULE: this file contains NO personal information.
+This file contains no personal information.
 Every identifier is typed in at runtime, held in memory only, and is never
-written to disk, logged, or embedded in the output. Nothing is transmitted
-anywhere -- the script makes no network calls.
+written to disk, logged, or embedded in the output. The script makes no
+network calls.
 
-Self-configuring: it locates its own folder and creates the two folders it
-needs next to itself. There are no paths to edit and nothing to set up.
+It locates its own folder and creates the two folders it needs next to
+itself. There are no paths to edit.
 
-Reads : <folder containing this script>/originals/*.pdf   (read-only, never modified)
+Reads : <folder containing this script>/originals/*.pdf   (read-only)
 Writes: <folder containing this script>/redacted_output/*.pdf
 
-Cross-platform: Windows, macOS and Linux/WSL all work. It needs Python 3,
-Tesseract, Poppler and the pip packages listed in REDACT_README.md.
+Runs on Windows, macOS, and Linux/WSL. It needs Python 3, Tesseract, and
+the pip packages listed in REDACT_README.md.
 
 Usage:  python3 redact.py
 """
@@ -32,11 +32,11 @@ from pathlib import Path
 from datetime import date
 
 # ---------------------------------------------------------------------------
-# SELF-SETUP -- nothing here to edit, ever.
+# Self-setup. Nothing here to edit.
 #
 # The script finds its own location and puts both folders next to itself, so
 # it works from any directory on any operating system. Copy redact.py wherever
-# you like; the folders follow it.
+# you like. The folders follow it.
 #
 #     <wherever redact.py lives>/
 #         redact.py
@@ -54,13 +54,11 @@ OUTPUT_DIR = BASE_DIR / "redacted_output"
 
 
 # ---------------------------------------------------------------------------
-# OPTIONAL -- you don't need to touch these.
+# Optional tuning. The defaults are what the accuracy numbers in
+# REDACT_README.md were measured with. The script runs correctly without
+# changing any of these.
 #
-# Everything from here down is tuning. The defaults are what the accuracy
-# numbers in REDACT_README.md were measured with. The script runs correctly without
-# a single one of these being changed.
-#
-# NO personal data here, ever.
+# No personal data here.
 # ---------------------------------------------------------------------------
 
 # A page is sent through OCR if it has no extractable text at all, or if it
@@ -90,7 +88,7 @@ OCR_PRE_GRAYSCALE  = True
 OCR_PRE_AUTOCONTRAST = False
 OCR_PRE_CONTRAST   = 1.0    # >1.0 boosts contrast; 1.0 disables
 OCR_PRE_DENOISE    = True   # 3x3 median; kills scanner speckle
-# Binarization uses SAUVOLA (local, per-neighbourhood), never global Otsu.
+# Binarization uses Sauvola (local, per neighborhood), never global Otsu.
 # A document page is ~97% background, so its histogram is not bimodal and
 # a global threshold lands inside the background noise distribution --
 # measured on the fixtures, that turns a faint-but-readable scan into a
@@ -139,7 +137,7 @@ FUZZY_MAX_WINDOW   = 3      # names and IDs are at most a few tokens
 # only to all-alphabetic targets, so SSNs and IDs are untouched by it.
 FUZZY_CONFUSABLES  = True
 # Only these target categories are fuzzy-eligible. Dates are excluded on
-# purpose: distance 1 from a DOB hits every neighbouring date in the chart.
+# purpose: distance 1 from a DOB hits every neighboring date in the chart.
 FUZZY_LABEL_PREFIXES = ("name", "extra-name", "ssn", "edipi", "addr-street",
                         "addr-city")
 
@@ -199,62 +197,64 @@ for _a, _b in STREET_EQUIV:
 # ---------------------------------------------------------------------------
 # Disclaimer
 #
-# Printed in full at the START of every run (before anything else happens,
-# so it is seen even on the very first run with empty folders) and again at
-# the END after the summary. Do not reword or shorten it.
+# Printed in full at the start of every run, before anything else happens,
+# so it is seen even on the first run with empty folders, and again at the
+# end after the summary. Keep the meaning and the acknowledgement gate.
 # ---------------------------------------------------------------------------
 
 DISCLAIMER = """\
 ================================================================================
-                            IMPORTANT — READ THIS
+Read this first
 ================================================================================
 
-WHAT THIS TOOL DOES:
-This script attempts to find and redact typed/printed personal information
-(names, SSN, DOD ID, date of birth, phone numbers, addresses) from your
-medical record PDFs. In testing it catches roughly 99% of TYPED PII.
+What this tool does:
+This script looks for typed or printed personal information (names, SSN,
+DOD ID, date of birth, phone numbers, addresses) in medical record PDFs
+and redacts matches. On the synthetic test fixtures shipped with this kit,
+the matcher and text-layer PDF checks currently catch 99 of 99 cases.
+That figure is a fixture result. It is not a measurement on real records.
 
-WHAT IT DOES NOT DO — YOU MUST READ THIS:
-  - It does NOT guarantee complete redaction. Running this script does not make
-    a document safe to share.
-  - It CANNOT read handwriting. Any handwritten names, notes, or signatures will
-    NOT be redacted. You must redact those by hand.
-  - It can miss typed text on poor-quality scans where the text is unreadable to
-    OCR, and it can miss stamps, barcodes, letterhead, member IDs, QR codes, and
-    other people's information.
-  - YOU are responsible for the final result. You MUST open and visually inspect
-    EVERY PAGE of EVERY output file before sharing, uploading, or sending it to
-    anyone. A single missed page is a full disclosure of your private
+What it does not do:
+  - It does not guarantee complete redaction. Running this script does not
+    make a document safe to share.
+  - It cannot read handwriting. Handwritten names, notes, or signatures
+    are not redacted. You have to cover those yourself.
+  - It can miss typed text on poor-quality scans where OCR cannot read the
+    text, and it can miss stamps, barcodes, letterhead, member IDs, QR
+    codes, and other people's information.
+  - You are responsible for the final result. Open and visually inspect
+    every page of every output file before sharing, uploading, or sending
+    it to anyone. A single missed page is a full disclosure of private
     information.
 
-PRIVACY — WHERE YOUR DATA GOES:
-  - This redaction script runs ENTIRELY on your local computer. The information
-    you enter and the documents it processes are NOT transmitted anywhere — not
-    to the internet, not to any server, not to any third party. All processing
-    (reading, OCR, matching, and redaction) happens on your machine only.
-  - The information you type when prompted is held in memory for that run only.
-    It is never written to disk or saved.
-  - NOTE: This privacy statement covers THIS SCRIPT ONLY. If you later feed your
-    records into any online service or AI tool, that is a separate action that
-    may transmit your data. Redact and verify FIRST.
+Privacy, and where the data goes:
+  - This redaction script runs on the local computer. The information you
+    enter and the documents it processes are not transmitted to the
+    internet, a server, or a third party. Reading, OCR, matching, and
+    redaction happen on the machine only.
+  - The information you type when prompted is held in memory for that run
+    only. It is never written to disk or saved.
+  - This privacy statement covers this script only. If you later feed
+    records into an online service or AI tool, that is a separate action
+    that may transmit data. Redact and check the output first.
 
-NOT LEGAL ADVICE:
-This tool helps you prepare documents. It does not replace an accredited
-Veterans Service Officer (VSO) or an attorney. For denied or complex claims,
-seek qualified help.
+Not legal advice:
+This tool helps prepare documents. It does not replace an accredited
+Veterans Service Officer (VSO) or an attorney. For denied or complex
+claims, seek qualified help.
 
-NO WARRANTY:
-Provided as-is, with no warranty of any kind. The author is not responsible for
-any personal information this tool fails to redact. You are solely responsible
-for verifying all output before sharing it.
+No warranty:
+Provided as-is, with no warranty of any kind. The author is not
+responsible for personal information this tool fails to redact. You are
+responsible for checking all output before sharing it.
 
-By running this script you acknowledge that you are responsible for verifying
-the output before sharing it.
+By running this script you acknowledge that you are responsible for
+checking the output before sharing it.
 ================================================================================"""
 
-# One-line version, repeated inside the end-of-run summary block.
-HANDWRITING_REMINDER = ("REMINDER: This did NOT catch handwriting and is NOT "
-                        "guaranteed complete. Open and verify every page "
+# Repeated inside the end-of-run summary block.
+HANDWRITING_REMINDER = ("Reminder: this did not catch handwriting and is not "
+                        "guaranteed complete. Open and check every page "
                         "yourself before sharing.")
 
 ACK_PHRASE = "I UNDERSTAND"
@@ -351,7 +351,7 @@ def ensure_folders():
 def report_empty_input(input_dir):
     """Tell the user exactly where to put their PDFs, then stop."""
     print("=" * 72)
-    print("  NO PDF DOCUMENTS FOUND")
+    print("  No PDF documents found")
     print("=" * 72)
     print()
     print("  This folder has been created for you and is empty:")
@@ -368,8 +368,8 @@ def report_empty_input(input_dir):
             print(f"    {win}")
 
     print()
-    print("  Put your PDF documents in the folder above, then run this script "
-          "again.")
+    print("  Put your PDF documents in the folder above, then run this script")
+    print("  again.")
     print()
 
 
@@ -474,8 +474,11 @@ def load_deps():
 
     if missing:
         print("Missing Python packages: " + ", ".join(missing))
-        print("\n  sudo apt install -y tesseract-ocr poppler-utils")
-        print("  pip install pymupdf pytesseract pdf2image pillow numpy\n")
+        print("\n  Install Tesseract for your OS, then install the Python packages.")
+        print("  Ubuntu / WSL: sudo apt install -y tesseract-ocr python3-venv")
+        print("  Mac:          brew install tesseract")
+        print("  Then:         python3 -m pip install pymupdf pytesseract pillow numpy")
+        print("  See SETUP_GUIDE.md for the virtualenv steps.\n")
         sys.exit(1)
 
     have_tesseract = True
@@ -674,7 +677,7 @@ class Targets:
         return True
 
     def add_case_sensitive(self, raw, label):
-        """Match only where the capitalisation matches too.
+        """Match only where the capitalization matches too.
 
         Offered for name parts that are also ordinary words: 'Gray' the
         surname gets redacted, 'gray matter' does not. Strictly less safe
@@ -824,7 +827,7 @@ def add_name_part(t, part, label, reader):
         print("       Matching every occurrence will also redact innocent")
         print("       uses such as clinical descriptions containing it.")
         print("       [a] redact EVERY occurrence            (safest, default)")
-        print("       [c] redact only Capitalised occurrences")
+        print("       [c] redact only capitalized occurrences")
         print("       [s] skip this part entirely")
         ans = reader("       Choice [A/c/s] : ").strip().lower()
         if ans == "s":
@@ -833,7 +836,7 @@ def add_name_part(t, part, label, reader):
         if ans == "c":
             t.add_case_sensitive(part[:1].upper() + part[1:], label)
             t.add_case_sensitive(part.upper(), label)
-            print(f"       matching {part!r} only where capitalised.")
+            print(f"       matching {part!r} only where capitalized.")
             return True
         print("       matching every occurrence.")
 
@@ -1100,8 +1103,7 @@ def _estimate_skew(Image, np, img):
 def preprocess_for_ocr(Image, img):
     """Clean a rendered page so tesseract has a fighting chance on a bad scan.
 
-    grayscale -> autocontrast -> contrast stretch -> median denoise ->
-    Otsu binarize -> deskew.
+    grayscale, optional contrast, median denoise, Sauvola binarize, deskew.
 
     Returns (processed_image, to_original) where to_original maps a box in
     PROCESSED pixel space back to ORIGINAL pixel space. Every step except
@@ -1363,15 +1365,15 @@ def collect_targets(reader=input, secret_reader=getpass.getpass):
     """
     print("=" * 72)
     print("  Enter the values to redact.")
-    print("  They are held in memory for this run only -- never written to")
-    print("  disk, never logged, never sent anywhere.")
+    print("  They are held in memory for this run only. They are never written")
+    print("  to disk, never logged, and never sent anywhere.")
     print("  Press Enter to skip any optional field.")
     print("=" * 72)
 
     t = Targets()
 
     # -- names ---------------------------------------------------------
-    print("\n  NAMES")
+    print("\n  Names")
     print("    Each part is matched on its own, as a whole word, anywhere it")
     print("    appears -- alone or in any combination or order.")
     last = reader("    Last name                       : ").strip()
@@ -1404,7 +1406,7 @@ def collect_targets(reader=input, secret_reader=getpass.getpass):
         t.add(extra_full2, "name-full")
 
     # -- DOB -----------------------------------------------------------
-    print("\n  DATE OF BIRTH")
+    print("\n  Date of birth")
     while True:
         raw = reader("    Date of birth (MM/DD/YYYY)      : ").strip()
         if not raw:
@@ -1427,7 +1429,7 @@ def collect_targets(reader=input, secret_reader=getpass.getpass):
         break
 
     # -- SSN -----------------------------------------------------------
-    print("\n  IDENTIFIERS")
+    print("\n  Identifiers")
     while True:
         ssn = secret_reader("    SSN (hidden as you type)        : ").strip()
         digits = re.sub(r"\D", "", ssn)
@@ -1461,7 +1463,7 @@ def collect_targets(reader=input, secret_reader=getpass.getpass):
             print("    + added FMP and digit-containment forms for the DOD ID")
 
     # -- address -------------------------------------------------------
-    print("\n  ADDRESS  (leave blank to skip)")
+    print("\n  Address (leave blank to skip)")
     street = reader("    Street address                  : ").strip()
     city = reader("    City                            : ").strip()
     state = reader("    State (2-letter or full)        : ").strip()
@@ -1654,7 +1656,7 @@ def process_all(deps, targets, pdfs, output_dir, have_tesseract=True,
 
 def print_report(rep, targets, output_dir):
     print("\n" + "=" * 72)
-    print("  SUMMARY")
+    print("  Summary")
     print("=" * 72)
     print(f"  Files processed : {rep['files']}")
     print(f"  Total redactions: {rep['total']}")
@@ -1683,10 +1685,10 @@ def print_report(rep, targets, output_dir):
         print(f"    fuzzy match : {name_fuzzy:>6}   <- verify these")
 
     if rep["fuzzy_hits"]:
-        print(f"\n  ?? {len(rep['fuzzy_hits'])} FUZZY MATCH(ES) "
-              f"-- APPROXIMATE, VERIFY THESE:")
+        print(f"\n  {len(rep['fuzzy_hits'])} fuzzy match(es). These are")
+        print("     approximate. Check each one.")
         print("     These were within one character of an entered value, which")
-        print("     is how OCR misreads get caught -- and also how a false")
+        print("     is how OCR misreads get caught, and also how a false")
         print("     positive gets in. Shown here (console only, never written")
         print("     to disk) so you can confirm each one.")
         for fname, pno, label, text in rep["fuzzy_hits"][:200]:
@@ -1695,16 +1697,16 @@ def print_report(rep, targets, output_dir):
             print(f"       ... and {len(rep['fuzzy_hits']) - 200} more")
 
     if rep["low_conf_pages"]:
-        print(f"\n  !! {len(rep['low_conf_pages'])} PAGE(S) WITH LOW OCR "
-              f"CONFIDENCE -- MOST LIKELY PLACE FOR A MISS:")
+        print(f"\n  {len(rep['low_conf_pages'])} page(s) with low OCR")
+        print("     confidence. These are the most likely place for a miss:")
         for fname, pno, conf in rep["low_conf_pages"][:60]:
             print(f"       {fname}  p{pno}  ({conf:.0f}%)")
         if len(rep["low_conf_pages"]) > 60:
             print(f"       ... and {len(rep['low_conf_pages']) - 60} more")
 
     if rep["zero_match"]:
-        print(f"\n  !! {len(rep['zero_match'])} FILE(S) WITH ZERO MATCHES "
-              f"-- MANUAL REVIEW REQUIRED:")
+        print(f"\n  {len(rep['zero_match'])} file(s) with zero matches.")
+        print("     Manual review required:")
         for n in rep["zero_match"]:
             print(f"       {n}")
         print("     Zero matches usually means one of: an unexpected name")
@@ -1712,23 +1714,23 @@ def print_report(rep, targets, output_dir):
         print("     no identifiers on the page. Do not assume it is clean.")
 
     if rep["partial"]:
-        print(f"\n  !! {len(rep['partial'])} FILE(S) HAD PAGES SKIPPED "
-              f"(no OCR available):")
+        print(f"\n  {len(rep['partial'])} file(s) had pages skipped")
+        print("     because OCR was not available:")
         for n, c in rep["partial"]:
             print(f"       {n}  ({c} page(s) NOT redacted)")
 
     if rep["errors"]:
-        print(f"\n  !! {len(rep['errors'])} FILE(S) FAILED:")
+        print(f"\n  {len(rep['errors'])} file(s) failed:")
         for n, e in rep["errors"]:
             print(f"       {n}: {e}")
 
     print("\n" + "-" * 72)
-    print("  BEFORE YOU SHARE ANY OF THIS: open every output file and look at")
-    print("  EVERY page. Automated redaction misses things -- handwriting,")
+    print("  Before you share any of this: open every output file and look at")
+    print("  every page. Automated redaction misses things: handwriting,")
     print("  signatures, letterhead, barcodes, QR codes, stamps, insurance and")
     print("  member IDs, phone numbers, addresses, dependents' and providers'")
     print("  names, and any text OCR read wrong. A single missed page is a")
-    print("  full disclosure. Verify manually. Every page. Every time.")
+    print("  full disclosure. Check every page, every time.")
     print()
     # Wrapped for the terminal only -- the wording is unchanged.
     print(textwrap.fill(HANDWRITING_REMINDER, width=72,
@@ -1743,8 +1745,8 @@ def print_report(rep, targets, output_dir):
 def _enable_unicode_output():
     """Make sure the disclaimer prints on a console with a legacy code page.
 
-    Windows terminals still default to cp1252 in places, which cannot encode
-    the em dashes in the disclaimer. Never let that turn into a crash.
+    Windows terminals still default to cp1252 in places. Keep output
+    printable if a console cannot encode a character.
     """
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -1794,7 +1796,7 @@ def main():
     print("  Your originals are opened read-only and are never modified.")
 
     if not have_tesseract:
-        print("\nWARNING: tesseract binary not found -- scanned pages CANNOT be")
+        print("\nWarning: Tesseract was not found. Scanned pages cannot be")
         print("         redacted. Install it before running on real records:")
         print("           Linux / WSL : sudo apt install -y tesseract-ocr")
         print("           Mac         : brew install tesseract")
