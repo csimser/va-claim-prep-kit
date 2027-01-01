@@ -220,11 +220,11 @@ This should print a version number, for example `tesseract 5.3.4`.
 Command, with the virtual environment active:
 
 ```bash
-python3 -c "import fitz, pytesseract, PIL; print('all libraries OK')"
+python3 -c "import pymupdf, pytesseract, PIL; print('all libraries OK')"
 ```
 
 This must print `all libraries OK`. If it names a missing module, go back
-to Step 10. The package name is `pymupdf`. The import name is `fitz`.
+to Step 10.
 
 ### Step 13. Run the redaction tests
 
@@ -316,6 +316,17 @@ explorer.exe ~/va-claim-prep-kit/originals
 
 Put the PDFs in that folder, then run the redact command again.
 
+### Step 17. Install the kit command
+
+Command, from inside the kit folder, with the virtual environment active:
+
+```bash
+cd ~/va-claim-prep-kit && python3 -m pip install -r requirements.txt && python3 -m pip install -e .
+```
+
+This adds the `va-claim-prep` command. `python3 redact.py` and
+`python3 fetch_38cfr.py` still work without it.
+
 ## Mac setup
 
 ### Step M1. Install Homebrew
@@ -382,19 +393,20 @@ tesseract --version
 ```
 
 ```bash
-python3 -c "import fitz, pytesseract, PIL; print('all libraries OK')"
+python3 -c "import pymupdf, pytesseract, PIL; print('all libraries OK')"
 ```
 
 ```bash
 cd ~/va-claim-prep-kit && python3 test_redact.py
 ```
 
-### Step M6. First run
+### Step M6. Install the kit command and run it
 
-Command:
+Command, from inside the kit folder:
 
 ```bash
-cd ~/va-claim-prep-kit && python3 redact.py
+cd ~/va-claim-prep-kit && python3 -m pip install -r requirements.txt && python3 -m pip install -e .
+va-claim-prep redact
 ```
 
 Manual step: type `I UNDERSTAND` when prompted.
@@ -452,19 +464,20 @@ tesseract --version
 ```
 
 ```bash
-python3 -c "import fitz, pytesseract, PIL; print('all libraries OK')"
+python3 -c "import pymupdf, pytesseract, PIL; print('all libraries OK')"
 ```
 
 ```bash
 cd ~/va-claim-prep-kit && python3 test_redact.py
 ```
 
-### Step L5. First run
+### Step L5. Install the kit command and run it
 
-Command:
+Command, from inside the kit folder:
 
 ```bash
-cd ~/va-claim-prep-kit && python3 redact.py
+cd ~/va-claim-prep-kit && python3 -m pip install -r requirements.txt && python3 -m pip install -e .
+va-claim-prep redact
 ```
 
 Manual step: type `I UNDERSTAND` when prompted.
@@ -477,9 +490,16 @@ Manual step: type `I UNDERSTAND` when prompted.
 | `source ~/.venvs/va-claim-prep-kit/bin/activate` | Activate the Python environment |
 | `claude` | Start Claude Code in the current folder |
 | `/exit` | Quit Claude Code |
-| `python3 redact.py` | Run the redaction tool |
-| `python3 test_redact.py` | Run the redaction tests |
-| `python3 fetch_38cfr.py` | Download the VA rating schedule |
+| `va-claim-prep` | Walk through the kit steps. Each step can be skipped. |
+| `va-claim-prep check` | Check Python, Tesseract, and packages |
+| `va-claim-prep redact` | Run the redaction tool |
+| `va-claim-prep fetch-rules` | Download the VA rating schedule |
+| `va-claim-prep analyze` | Fill the analysis prompt |
+| `va-claim-prep exam-prep` | Fill the C&P exam prep prompt |
+| `va-claim-prep test` | Run the redaction tests |
+| `python3 redact.py` | Same as `va-claim-prep redact` |
+| `python3 fetch_38cfr.py` | Same as `va-claim-prep fetch-rules` |
+| `python3 test_redact.py` | Same as `va-claim-prep test` |
 | `python3 test_fetch_38cfr.py` | Smoke-test the rating-schedule download |
 | `ls` | List files in the current folder |
 | `pwd` | Show the current folder path |
@@ -508,7 +528,7 @@ echo "\\\\wsl.localhost\\$WSL_DISTRO_NAME\\home\\$USER"
 | `wsl: command not found` | Windows is too old. Update to Windows 10 version 2004 or newer, or Windows 11. |
 | `claude: command not found` after install | Open a new terminal, or run `source ~/.bashrc`. If it still fails, check PATH on the official Claude Code setup page. |
 | pip cannot find packages after a new terminal | Activate the virtual environment from Step 10. |
-| `ModuleNotFoundError: No module named 'fitz'` | Re-run Step 10 with the environment active. The package is `pymupdf`. The import name is `fitz`. |
+| `ModuleNotFoundError` for `pymupdf` or `va_claim_prep` | Activate the virtual environment. Re-run Step 10 for packages, and Step 17 for the kit command. |
 | Tesseract errors, or OCR does nothing | Install Tesseract. On Ubuntu or WSL: `sudo apt install -y tesseract-ocr`. |
 | `explorer.exe: command not found` | Use the fallback path command in Step 15. |
 | Cannot find files from Windows | Run the path command under File locations on WSL. |

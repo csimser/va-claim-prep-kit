@@ -59,6 +59,8 @@ cp_exam_prep.md
 *_exam_prep.md
 my_context.md
 MY_CONTEXT.md
+prompts/*.filled.md
+va_claim_prep_progress.json
 notes.md
 my_notes*
 personal*

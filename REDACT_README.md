@@ -70,8 +70,10 @@ The same disclaimer prints at the start of every run. You must type
 3. Run:
 
    ```
-   python3 redact.py
+   va-claim-prep redact
    ```
+
+   `python3 redact.py` still works.
 
 The first run creates folders next to the script and prints where to put
 the PDFs.
@@ -138,7 +140,8 @@ Native Windows also works, but Tesseract has to be installed and added to
    ```powershell
    python -m venv %USERPROFILE%\venvs\va-claim-prep-kit
    %USERPROFILE%\venvs\va-claim-prep-kit\Scripts\activate
-   pip install pymupdf pytesseract pillow numpy
+   pip install -r requirements.txt
+   pip install -e .
    ```
 
 ### Mac
@@ -147,7 +150,8 @@ Native Windows also works, but Tesseract has to be installed and added to
 brew install tesseract
 python3 -m venv ~/.venvs/va-claim-prep-kit
 source ~/.venvs/va-claim-prep-kit/bin/activate
-python3 -m pip install pymupdf pytesseract pillow numpy
+python3 -m pip install -r requirements.txt
+python3 -m pip install -e .
 ```
 
 Homebrew: https://brew.sh
@@ -159,14 +163,15 @@ sudo apt update
 sudo apt install -y tesseract-ocr python3-venv
 python3 -m venv ~/.venvs/va-claim-prep-kit
 source ~/.venvs/va-claim-prep-kit/bin/activate
-python3 -m pip install pymupdf pytesseract pillow numpy
+python3 -m pip install -r requirements.txt
+python3 -m pip install -e .
 ```
 
 ### Verify the install
 
 ```bash
 tesseract --version
-python3 -c "import fitz, pytesseract, PIL; print('ok')"
+python3 -c "import pymupdf, pytesseract, PIL; print('ok')"
 ```
 
 Tesseract is required for scanned records with no text layer. Without it,
@@ -182,8 +187,10 @@ the normal path.
 ## Run
 
 ```bash
-python3 redact.py
+va-claim-prep redact
 ```
+
+`python3 redact.py` still works.
 
 It prompts for:
 
