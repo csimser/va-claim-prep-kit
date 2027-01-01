@@ -1,9 +1,28 @@
 # Setup guide
 
-This guide takes a fresh computer to a working setup: WSL on Windows,
-Claude Code, and the tools the redaction script needs.
+The main path is the browser app. The hosted page needs no install. The
+offline zip needs Python 3 and a local server. WSL is not required for
+the browser app.
 
-Work top to bottom. You only do this once.
+The Python kit is the alternative. That path still uses WSL on Windows,
+plus Claude Code and the redaction tools.
+
+## Browser app
+
+Hosted page: open the published page in a current desktop browser.
+
+Offline zip:
+1. Unzip the offline folder.
+2. Mac: run `sh start-mac.command`
+3. Windows: double-click `start-windows.bat`
+4. Linux: run `sh start-linux.sh`
+5. Open http://127.0.0.1:8765
+
+Do not open `index.html` directly. The app needs the local server.
+
+## Python alternative
+
+Work top to bottom if you choose the Python kit. You only do this once.
 
 On Windows, use the WSL steps. On Mac or Linux, skip to the Mac or Linux
 section near the bottom.

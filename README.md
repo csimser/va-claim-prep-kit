@@ -1,9 +1,12 @@
 # VA Claim Prep Kit
 
-A set of tools for organizing medical records, reading the VA rating
+A browser app for organizing medical records, reading the VA rating
 schedule, preparing a disability claim, and getting ready for C&P exams.
-Claude Code does the record review on your computer. You still decide what
-to claim, and you still file with a real representative.
+The main path is the web page. PDFs stay in the browser. You still decide
+what to claim, and you still file with a real representative.
+
+The Python kit remains available as an alternative for people who want
+the local scripts and Claude Code.
 
 I built this after going through the claim process myself. I'm sharing it
 so the next person has an easier start.
@@ -104,11 +107,28 @@ for results. Both folders are already in `.gitignore`.
 
 ## Workflow
 
-### Step 1. Set up (once)
+### Step 1. Open the browser app
 
-Follow `SETUP_GUIDE.md`. On Windows, install WSL, then Claude Code and the
-redaction dependencies. Mac and Linux skip WSL. Setup is mostly waiting on
-downloads. Confirm you have a paid Claude account before you start.
+Use the hosted page, or download the offline zip and start the local
+server. `SETUP_GUIDE.md` has the short Mac, Windows, and Linux notes.
+Nothing needs to be installed for the hosted page.
+
+Drop the record PDFs on the page, type `I UNDERSTAND`, enter the
+identifiers to remove, and redact. Open every output page and mark it
+checked. Analysis stays locked until every page is checked.
+
+If you use analysis in the browser, you need an Anthropic API key. The
+key stays in memory unless you choose to store it. Only redacted text is
+sent to Anthropic. The original PDFs are not uploaded by the page.
+
+You can also download a Claude Code zip of the redacted files.
+
+### Step 2. Python alternative, set up once
+
+Follow the Python sections of `SETUP_GUIDE.md` if you want the local
+scripts instead of the browser app. On Windows, that path still uses WSL.
+Mac and Linux skip WSL. Confirm you have a paid Claude account before you
+start the Claude Code path.
 
 After install, you can run `va-claim-prep` with no arguments to walk
 through the steps. Each step can be skipped.

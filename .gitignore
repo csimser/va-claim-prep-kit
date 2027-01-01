@@ -80,6 +80,8 @@ web/node_modules/
 web/dist/
 web/test_output/
 web/public/fixtures/
+offline_build/
+offline/*.zip
 
 # Python
 __pycache__/
