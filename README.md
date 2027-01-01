@@ -86,11 +86,14 @@ It does not do the following:
 |---|---|
 | `README.md` | Overview, limits, and workflow. Start here. |
 | `SETUP_GUIDE.md` | Setup for WSL on Windows, plus shorter Mac and Linux paths. You do this once. |
-| `redact.py` | Local PII redaction for record PDFs. Removes typed name, SSN, DOB, DOD ID, phone, and address. You still check every page. |
+| `va-claim-prep` | Main command. Run with no arguments for the guided steps, or use a subcommand. |
+| `redact.py` | Wrapper for the local PII redaction tool. Same job as `va-claim-prep redact`. |
 | `REDACT_README.md` | Redaction tool details: what it catches, what it misses, how to verify, and how to tune it. |
 | `test_redact.py` | Redaction tests on synthetic fixtures. Use this to confirm the tool works on your machine. |
-| `fetch_38cfr.py` | Downloads 38 CFR Part 4 from the eCFR API into `38cfr_part4/`. |
+| `fetch_38cfr.py` | Wrapper for the 38 CFR Part 4 download. Same job as `va-claim-prep fetch-rules`. |
 | `test_fetch_38cfr.py` | Small live check that the eCFR download path works. Skips if the machine is offline. |
+| `requirements.txt` | Python package pins for the redaction tools. |
+| `pyproject.toml` | Package metadata and the `va-claim-prep` console entry point. |
 | `prompts/ANALYSIS_PROMPT.md` | Prompt for Claude Code. Inventories redacted records, extracts documented conditions, checks them against the rating schedule, and writes `claim_analysis.md`. |
 | `prompts/CP_EXAM_PREP_PROMPT.md` | Prompt for C&P exam prep. Walks through documented conditions against the rating criteria so you can describe real symptoms accurately. |
 | `LICENSE` | MIT license, plus a no-warranty and not-legal-advice notice. |
@@ -107,6 +110,9 @@ Follow `SETUP_GUIDE.md`. On Windows, install WSL, then Claude Code and the
 redaction dependencies. Mac and Linux skip WSL. Setup is mostly waiting on
 downloads. Confirm you have a paid Claude account before you start.
 
+After install, you can run `va-claim-prep` with no arguments to walk
+through the steps. Each step can be skipped.
+
 ### Step 2. Gather records
 
 Request the complete military medical record. Depending on your situation
@@ -121,8 +127,10 @@ condition does not get rated.
 Put the PDFs in `originals/` and run:
 
 ```
-python3 redact.py
+va-claim-prep redact
 ```
+
+`python3 redact.py` still works and does the same thing.
 
 The script prints a disclaimer, asks you to type `I UNDERSTAND`, prompts
 for the identifiers to remove, and writes redacted copies to
@@ -136,8 +144,10 @@ separate.
 ### Step 4. Fetch the rating schedule
 
 ```
-python3 fetch_38cfr.py
+va-claim-prep fetch-rules
 ```
+
+`python3 fetch_38cfr.py` still works and does the same thing.
 
 This downloads 38 CFR Part 4 into `38cfr_part4/`, about 100 files, one per
 section.
@@ -152,12 +162,21 @@ ecfr.gov during analysis. That path is slower and uses more tokens.
 
 ### Step 5. Analyze
 
-Start Claude Code in the kit folder, then paste the contents of
-`prompts/ANALYSIS_PROMPT.md`. Fill in the `MY CONTEXT` block first:
-branch, rank, years, separation date, BDD status, deployments and
-exposures, and a rough list of what you are dealing with.
+Run:
 
-Point it at `redacted_output/`. Do not point it at the originals.
+```
+va-claim-prep analyze
+```
+
+The helper refuses `originals/` and refuses an empty `redacted_output/`.
+It asks for the `MY CONTEXT` fields, writes them to `my_context.md`, and
+writes a filled prompt to `prompts/ANALYSIS_PROMPT.filled.md`. It does
+not ask for SSN, date of birth, name, or address. Then start Claude Code
+in the kit folder and paste the filled prompt.
+
+You can still paste `prompts/ANALYSIS_PROMPT.md` yourself and fill the
+placeholders by hand. Point Claude Code at `redacted_output/`. Do not
+point it at the originals.
 
 It inventories the files and stops, proposes a batch plan and stops, then
 works through the batches one at a time and appends to `claim_analysis.md`.
@@ -181,9 +200,17 @@ consideration.
 
 ### Step 8. Prep for C&P exams
 
-When exams are scheduled, use `prompts/CP_EXAM_PREP_PROMPT.md`. It walks
-through each documented condition against the rating criteria so you can
-describe real symptoms accurately and completely.
+When exams are scheduled, run:
+
+```
+va-claim-prep exam-prep
+```
+
+That fills `prompts/CP_EXAM_PREP_PROMPT.md` and writes
+`prompts/CP_EXAM_PREP_PROMPT.filled.md`. Paste the filled prompt into
+Claude Code. The prompt walks through each documented condition against
+the rating criteria so you can describe real symptoms accurately and
+completely.
 
 Describe your worst days, not your best ones. Do not take pain medication
 before a musculoskeletal exam. Stop range-of-motion testing at the pain.
