@@ -13,6 +13,7 @@ import { redactPlainText } from "../ai/redactedText";
 import { loadAnalysisState, type AnalysisState } from "../ai/resume";
 import { runInventory, runNextBatch } from "../ai/runAnalysis";
 import { continueExamPrep, startExamPrep } from "../ai/examPrep";
+import { buildClaudeCodeZip } from "../export/zipExport";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
@@ -304,6 +305,11 @@ function render(): void {
       <button id="exam-continue" ${state.examPrep ? "" : "disabled"}>Send answer</button>
       <pre id="exam-result">${escapeAttr(state.examPrep)}</pre>
     </section>
+    <section>
+      <h2>Claude Code export</h2>
+      <p>The zip contains redacted PDFs and notes only. Original files are not included.</p>
+      <button id="export-zip" ${state.outputs.length ? "" : "disabled"}>Download Claude Code zip</button>
+    </section>
   `);
 
   const understand = root.querySelector("#understand") as HTMLInputElement;
@@ -329,6 +335,26 @@ function render(): void {
     void runRedaction();
   });
 
+  root.querySelector("#export-zip")?.addEventListener("click", () => {
+    captureAnalysisForm();
+    const zip = buildClaudeCodeZip({
+      redactedFiles: state.outputs.map((file) => ({ name: file.name, bytes: file.bytes })),
+      originalNames: state.files.map((file) => file.name),
+      claimAnalysis: state.analysis?.claimAnalysis ?? "",
+      examPrep: state.examPrep,
+      context: state.context,
+      rulesDate: state.rules?.issueDate ?? "",
+    });
+    const copy = new Uint8Array(zip.byteLength);
+    copy.set(zip);
+    const blob = new Blob([copy.buffer], { type: "application/zip" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "va-claim-prep-export.zip";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
   root.querySelector("#exam-start")?.addEventListener("click", () => {
     void beginExamPrep();
   });
