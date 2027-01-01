@@ -1,0 +1,527 @@
+{
+  "issueDate": "2026-08-27",
+  "source": "https://www.ecfr.gov/current/title-38/chapter-I/part-4",
+  "sectionCount": 104,
+  "sections": [
+    {
+      "id": "Appendix_A_to_Part_4",
+      "file": "appendix-Appendix_A_to_Part_4.xml",
+      "title": "Appendix A to Part 4\u2014Table of Amendments and Effective Dates Since 1946"
+    },
+    {
+      "id": "Appendix_B_to_Part_4",
+      "file": "appendix-Appendix_B_to_Part_4.xml",
+      "title": "Appendix B to Part 4\u2014Numerical Index of Disabilities"
+    },
+    {
+      "id": "Appendix_C_to_Part_4",
+      "file": "appendix-Appendix_C_to_Part_4.xml",
+      "title": "Appendix C to Part 4\u2014Alphabetical Index of Disabilities"
+    },
+    {
+      "id": "4.1",
+      "file": "section-4.1.xml",
+      "title": "\u00a7 4.1 Essentials of evaluative rating."
+    },
+    {
+      "id": "4.10",
+      "file": "section-4.10.xml",
+      "title": "\u00a7 4.10 Functional impairment."
+    },
+    {
+      "id": "4.100",
+      "file": "section-4.100.xml",
+      "title": "\u00a7 4.100 Application of the general rating formula for diseases of the heart."
+    },
+    {
+      "id": "4.101-4.103",
+      "file": "section-4.101-4.103.xml",
+      "title": "\u00a7\u00a7 4.101-4.103 [Reserved]"
+    },
+    {
+      "id": "4.104",
+      "file": "section-4.104.xml",
+      "title": "\u00a7 4.104 Schedule of ratings\u2014cardiovascular system."
+    },
+    {
+      "id": "4.110-4.111",
+      "file": "section-4.110-4.111.xml",
+      "title": "\u00a7\u00a7 4.110-4.111 [Reserved]"
+    },
+    {
+      "id": "4.112",
+      "file": "section-4.112.xml",
+      "title": "\u00a7 4.112 Weight loss and nutrition."
+    },
+    {
+      "id": "4.113",
+      "file": "section-4.113.xml",
+      "title": "\u00a7 4.113 Coexisting abdominal conditions."
+    },
+    {
+      "id": "4.114",
+      "file": "section-4.114.xml",
+      "title": "\u00a7 4.114 Schedule of ratings\u2014digestive system."
+    },
+    {
+      "id": "4.115",
+      "file": "section-4.115.xml",
+      "title": "\u00a7 4.115 Nephritis."
+    },
+    {
+      "id": "4.115a",
+      "file": "section-4.115a.xml",
+      "title": "\u00a7 4.115a Ratings of the genitourinary system\u2014dysfunctions."
+    },
+    {
+      "id": "4.115b",
+      "file": "section-4.115b.xml",
+      "title": "\u00a7 4.115b Ratings of the genitourinary system\u2014diagnoses."
+    },
+    {
+      "id": "4.116",
+      "file": "section-4.116.xml",
+      "title": "\u00a7 4.116 Schedule of ratings\u2014gynecological conditions and disorders of the breast."
+    },
+    {
+      "id": "4.117",
+      "file": "section-4.117.xml",
+      "title": "\u00a7 4.117 Schedule of ratings\u2014hemic and lymphatic systems."
+    },
+    {
+      "id": "4.118",
+      "file": "section-4.118.xml",
+      "title": "\u00a7 4.118 Schedule of ratings\u2014skin."
+    },
+    {
+      "id": "4.119",
+      "file": "section-4.119.xml",
+      "title": "\u00a7 4.119 Schedule of ratings\u2014endocrine system."
+    },
+    {
+      "id": "4.120",
+      "file": "section-4.120.xml",
+      "title": "\u00a7 4.120 Evaluations by comparison."
+    },
+    {
+      "id": "4.121",
+      "file": "section-4.121.xml",
+      "title": "\u00a7 4.121 Identification of epilepsy."
+    },
+    {
+      "id": "4.122",
+      "file": "section-4.122.xml",
+      "title": "\u00a7 4.122 Psychomotor epilepsy."
+    },
+    {
+      "id": "4.123",
+      "file": "section-4.123.xml",
+      "title": "\u00a7 4.123 Neuritis, cranial or peripheral."
+    },
+    {
+      "id": "4.124",
+      "file": "section-4.124.xml",
+      "title": "\u00a7 4.124 Neuralgia, cranial or peripheral."
+    },
+    {
+      "id": "4.124a",
+      "file": "section-4.124a.xml",
+      "title": "\u00a7 4.124a Schedule of ratings\u2014neurological conditions and convulsive disorders."
+    },
+    {
+      "id": "4.125",
+      "file": "section-4.125.xml",
+      "title": "\u00a7 4.125 Diagnosis of mental disorders."
+    },
+    {
+      "id": "4.126",
+      "file": "section-4.126.xml",
+      "title": "\u00a7 4.126 Evaluation of disability from mental disorders."
+    },
+    {
+      "id": "4.127",
+      "file": "section-4.127.xml",
+      "title": "\u00a7 4.127 Intellectual disability (intellectual developmental disorder) and personality disorders."
+    },
+    {
+      "id": "4.128",
+      "file": "section-4.128.xml",
+      "title": "\u00a7 4.128 Convalescence ratings following extended hospitalization."
+    },
+    {
+      "id": "4.129",
+      "file": "section-4.129.xml",
+      "title": "\u00a7 4.129 Mental disorders due to traumatic stress."
+    },
+    {
+      "id": "4.13",
+      "file": "section-4.13.xml",
+      "title": "\u00a7 4.13 Effect of change of diagnosis."
+    },
+    {
+      "id": "4.130",
+      "file": "section-4.130.xml",
+      "title": "\u00a7 4.130 Schedule of ratings\u2014Mental disorders."
+    },
+    {
+      "id": "4.14",
+      "file": "section-4.14.xml",
+      "title": "\u00a7 4.14 Avoidance of pyramiding."
+    },
+    {
+      "id": "4.149",
+      "file": "section-4.149.xml",
+      "title": "\u00a7 4.149 [Reserved]"
+    },
+    {
+      "id": "4.15",
+      "file": "section-4.15.xml",
+      "title": "\u00a7 4.15 Total disability ratings."
+    },
+    {
+      "id": "4.150",
+      "file": "section-4.150.xml",
+      "title": "\u00a7 4.150 Schedule of ratings\u2014dental and oral conditions."
+    },
+    {
+      "id": "4.16",
+      "file": "section-4.16.xml",
+      "title": "\u00a7 4.16 Total disability ratings for compensation based on unemployability of the individual."
+    },
+    {
+      "id": "4.17",
+      "file": "section-4.17.xml",
+      "title": "\u00a7 4.17 Total disability ratings for pension based on unemployability and age of the individual."
+    },
+    {
+      "id": "4.17a",
+      "file": "section-4.17a.xml",
+      "title": "\u00a7 4.17a Misconduct etiology."
+    },
+    {
+      "id": "4.18",
+      "file": "section-4.18.xml",
+      "title": "\u00a7 4.18 Unemployability."
+    },
+    {
+      "id": "4.19",
+      "file": "section-4.19.xml",
+      "title": "\u00a7 4.19 Age in service-connected claims."
+    },
+    {
+      "id": "4.2",
+      "file": "section-4.2.xml",
+      "title": "\u00a7 4.2 Interpretation of examination reports."
+    },
+    {
+      "id": "4.20",
+      "file": "section-4.20.xml",
+      "title": "\u00a7 4.20 Analogous ratings."
+    },
+    {
+      "id": "4.21",
+      "file": "section-4.21.xml",
+      "title": "\u00a7 4.21 Application of rating schedule."
+    },
+    {
+      "id": "4.22",
+      "file": "section-4.22.xml",
+      "title": "\u00a7 4.22 Rating of disabilities aggravated by active service."
+    },
+    {
+      "id": "4.23",
+      "file": "section-4.23.xml",
+      "title": "\u00a7 4.23 Attitude of rating officers."
+    },
+    {
+      "id": "4.24",
+      "file": "section-4.24.xml",
+      "title": "\u00a7 4.24 Correspondence."
+    },
+    {
+      "id": "4.25",
+      "file": "section-4.25.xml",
+      "title": "\u00a7 4.25 Combined ratings table."
+    },
+    {
+      "id": "4.26",
+      "file": "section-4.26.xml",
+      "title": "\u00a7 4.26 Bilateral factor."
+    },
+    {
+      "id": "4.27",
+      "file": "section-4.27.xml",
+      "title": "\u00a7 4.27 Use of diagnostic code numbers."
+    },
+    {
+      "id": "4.28",
+      "file": "section-4.28.xml",
+      "title": "\u00a7 4.28 Prestabilization rating from date of discharge from service."
+    },
+    {
+      "id": "4.29",
+      "file": "section-4.29.xml",
+      "title": "\u00a7 4.29 Ratings for service-connected disabilities requiring hospital treatment or observation."
+    },
+    {
+      "id": "4.3",
+      "file": "section-4.3.xml",
+      "title": "\u00a7 4.3 Resolution of reasonable doubt."
+    },
+    {
+      "id": "4.30",
+      "file": "section-4.30.xml",
+      "title": "\u00a7 4.30 Convalescent ratings."
+    },
+    {
+      "id": "4.31",
+      "file": "section-4.31.xml",
+      "title": "\u00a7 4.31 Zero percent evaluations."
+    },
+    {
+      "id": "4.40",
+      "file": "section-4.40.xml",
+      "title": "\u00a7 4.40 Functional loss."
+    },
+    {
+      "id": "4.41",
+      "file": "section-4.41.xml",
+      "title": "\u00a7 4.41 History of injury."
+    },
+    {
+      "id": "4.42",
+      "file": "section-4.42.xml",
+      "title": "\u00a7 4.42 Complete medical examination of injury cases."
+    },
+    {
+      "id": "4.43",
+      "file": "section-4.43.xml",
+      "title": "\u00a7 4.43 Osteomyelitis."
+    },
+    {
+      "id": "4.44",
+      "file": "section-4.44.xml",
+      "title": "\u00a7 4.44 The bones."
+    },
+    {
+      "id": "4.45",
+      "file": "section-4.45.xml",
+      "title": "\u00a7 4.45 The joints."
+    },
+    {
+      "id": "4.46",
+      "file": "section-4.46.xml",
+      "title": "\u00a7 4.46 Accurate measurement."
+    },
+    {
+      "id": "4.47-4.54",
+      "file": "section-4.47-4.54.xml",
+      "title": "\u00a7\u00a7 4.47-4.54 [Reserved]"
+    },
+    {
+      "id": "4.55",
+      "file": "section-4.55.xml",
+      "title": "\u00a7 4.55 Principles of combined ratings for muscle injuries."
+    },
+    {
+      "id": "4.56",
+      "file": "section-4.56.xml",
+      "title": "\u00a7 4.56 Evaluation of muscle disabilities."
+    },
+    {
+      "id": "4.57",
+      "file": "section-4.57.xml",
+      "title": "\u00a7 4.57 Static foot deformities."
+    },
+    {
+      "id": "4.58",
+      "file": "section-4.58.xml",
+      "title": "\u00a7 4.58 Arthritis due to strain."
+    },
+    {
+      "id": "4.59",
+      "file": "section-4.59.xml",
+      "title": "\u00a7 4.59 Painful motion."
+    },
+    {
+      "id": "4.6",
+      "file": "section-4.6.xml",
+      "title": "\u00a7 4.6 Evaluation of evidence."
+    },
+    {
+      "id": "4.60",
+      "file": "section-4.60.xml",
+      "title": "\u00a7 4.60 [Reserved]"
+    },
+    {
+      "id": "4.61",
+      "file": "section-4.61.xml",
+      "title": "\u00a7 4.61 Examination."
+    },
+    {
+      "id": "4.62",
+      "file": "section-4.62.xml",
+      "title": "\u00a7 4.62 Circulatory disturbances."
+    },
+    {
+      "id": "4.63",
+      "file": "section-4.63.xml",
+      "title": "\u00a7 4.63 Loss of use of hand or foot."
+    },
+    {
+      "id": "4.64",
+      "file": "section-4.64.xml",
+      "title": "\u00a7 4.64 Loss of use of both buttocks."
+    },
+    {
+      "id": "4.65",
+      "file": "section-4.65.xml",
+      "title": "\u00a7 4.65 [Reserved]"
+    },
+    {
+      "id": "4.66",
+      "file": "section-4.66.xml",
+      "title": "\u00a7 4.66 Sacroiliac joint."
+    },
+    {
+      "id": "4.67",
+      "file": "section-4.67.xml",
+      "title": "\u00a7 4.67 Pelvic bones."
+    },
+    {
+      "id": "4.68",
+      "file": "section-4.68.xml",
+      "title": "\u00a7 4.68 Amputation rule."
+    },
+    {
+      "id": "4.69",
+      "file": "section-4.69.xml",
+      "title": "\u00a7 4.69 Dominant hand."
+    },
+    {
+      "id": "4.7",
+      "file": "section-4.7.xml",
+      "title": "\u00a7 4.7 Higher of two evaluations."
+    },
+    {
+      "id": "4.70",
+      "file": "section-4.70.xml",
+      "title": "\u00a7 4.70 Inadequate examinations."
+    },
+    {
+      "id": "4.71",
+      "file": "section-4.71.xml",
+      "title": "\u00a7 4.71 Measurement of ankylosis and joint motion."
+    },
+    {
+      "id": "4.71a",
+      "file": "section-4.71a.xml",
+      "title": "\u00a7 4.71a Schedule of ratings\u2014musculoskeletal system."
+    },
+    {
+      "id": "4.72",
+      "file": "section-4.72.xml",
+      "title": "\u00a7 4.72 [Reserved]"
+    },
+    {
+      "id": "4.73",
+      "file": "section-4.73.xml",
+      "title": "\u00a7 4.73 Schedule of ratings\u2014muscle injuries."
+    },
+    {
+      "id": "4.75",
+      "file": "section-4.75.xml",
+      "title": "\u00a7 4.75 General considerations for evaluating visual impairment."
+    },
+    {
+      "id": "4.76",
+      "file": "section-4.76.xml",
+      "title": "\u00a7 4.76 Visual acuity."
+    },
+    {
+      "id": "4.76a",
+      "file": "section-4.76a.xml",
+      "title": "\u00a7 4.76a Computation of average concentric contraction of visual fields."
+    },
+    {
+      "id": "4.77",
+      "file": "section-4.77.xml",
+      "title": "\u00a7 4.77 Visual fields."
+    },
+    {
+      "id": "4.78",
+      "file": "section-4.78.xml",
+      "title": "\u00a7 4.78 Muscle function."
+    },
+    {
+      "id": "4.79",
+      "file": "section-4.79.xml",
+      "title": "\u00a7 4.79 Schedule of ratings\u2014eye."
+    },
+    {
+      "id": "4.80-4.84",
+      "file": "section-4.80-4.84.xml",
+      "title": "\u00a7\u00a7 4.80-4.84 [Reserved]"
+    },
+    {
+      "id": "4.85",
+      "file": "section-4.85.xml",
+      "title": "\u00a7 4.85 Evaluation of hearing impairment."
+    },
+    {
+      "id": "4.86",
+      "file": "section-4.86.xml",
+      "title": "\u00a7 4.86 Exceptional patterns of hearing impairment."
+    },
+    {
+      "id": "4.87",
+      "file": "section-4.87.xml",
+      "title": "\u00a7 4.87 Schedule of ratings\u2014ear."
+    },
+    {
+      "id": "4.87a",
+      "file": "section-4.87a.xml",
+      "title": "\u00a7 4.87a Schedule of ratings\u2014other sense organs."
+    },
+    {
+      "id": "4.88",
+      "file": "section-4.88.xml",
+      "title": "\u00a7 4.88 [Reserved]"
+    },
+    {
+      "id": "4.88a",
+      "file": "section-4.88a.xml",
+      "title": "\u00a7 4.88a Chronic fatigue syndrome."
+    },
+    {
+      "id": "4.88b",
+      "file": "section-4.88b.xml",
+      "title": "\u00a7 4.88b Schedule of ratings\u2014infectious diseases, immune disorders and nutritional deficiencies."
+    },
+    {
+      "id": "4.88c",
+      "file": "section-4.88c.xml",
+      "title": "\u00a7 4.88c Ratings for inactive nonpulmonary tuberculosis initially entitled after August 19, 1968."
+    },
+    {
+      "id": "4.89",
+      "file": "section-4.89.xml",
+      "title": "\u00a7 4.89 Ratings for inactive nonpulmonary tuberculosis in effect on August 19, 1968."
+    },
+    {
+      "id": "4.9",
+      "file": "section-4.9.xml",
+      "title": "\u00a7 4.9 Congenital or developmental defects."
+    },
+    {
+      "id": "4.96",
+      "file": "section-4.96.xml",
+      "title": "\u00a7 4.96 Special provisions regarding evaluation of respiratory conditions."
+    },
+    {
+      "id": "4.97",
+      "file": "section-4.97.xml",
+      "title": "\u00a7 4.97 Schedule of ratings\u2014respiratory system."
+    }
+  ]
+}

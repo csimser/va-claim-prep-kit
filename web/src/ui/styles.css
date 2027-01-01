@@ -66,3 +66,10 @@ button:disabled {
 .muted {
   color: #444;
 }
+
+pre {
+  white-space: pre-wrap;
+  font: inherit;
+  max-height: 280px;
+  overflow: auto;
+}
