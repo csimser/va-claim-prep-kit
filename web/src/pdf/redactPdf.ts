@@ -1,0 +1,165 @@
+import { PDFDocument } from "pdf-lib";
+import { scanWords } from "../engine/match";
+import type { Targets } from "../engine/targets";
+import type { CanvasFactory } from "./canvas";
+import { pageTextLength, wordsFromTextItems, type PdfTextItem } from "./extract";
+
+export const FLATTEN_DPI = 200;
+export const FLATTEN_JPEG_QUALITY = 0.8;
+export const BOX_PADDING_PT = 1.5;
+export const TEXT_PAGE_MIN_CHARS = 100;
+
+export type PdfJsModule = {
+  getDocument: (src: Record<string, unknown>) => { promise: Promise<PdfDocument> };
+};
+
+export type PdfDocument = {
+  numPages: number;
+  getPage: (n: number) => Promise<PdfPage>;
+  destroy?: () => Promise<void>;
+};
+
+export type PdfPage = {
+  getViewport: (opts: { scale: number }) => {
+    width: number;
+    height: number;
+    convertToViewportPoint: (x: number, y: number) => number[];
+  };
+  getTextContent: () => Promise<{ items: Array<PdfTextItem & { str?: string }> }>;
+  render: (opts: {
+    canvasContext: CanvasRenderingContext2D;
+    viewport: { width: number; height: number };
+    canvas?: unknown;
+  }) => { promise: Promise<void> };
+};
+
+export type RedactResult = {
+  bytes: Uint8Array;
+  pageCount: number;
+  hits: number;
+  textPages: number;
+  emptyTextPages: number;
+};
+
+function viewportRect(
+  page: PdfPage,
+  scale: number,
+  box: [number, number, number, number],
+): [number, number, number, number] {
+  const viewport = page.getViewport({ scale });
+  const p0 = viewport.convertToViewportPoint(
+    box[0] - BOX_PADDING_PT,
+    box[1] - BOX_PADDING_PT,
+  );
+  const p1 = viewport.convertToViewportPoint(
+    box[2] + BOX_PADDING_PT,
+    box[3] + BOX_PADDING_PT,
+  );
+  const x0 = Math.min(p0[0], p1[0]);
+  const y0 = Math.min(p0[1], p1[1]);
+  const x1 = Math.max(p0[0], p1[0]);
+  const y1 = Math.max(p0[1], p1[1]);
+  return [x0, y0, x1, y1];
+}
+
+function copyBytes(data: Uint8Array): Uint8Array {
+  const copy = new Uint8Array(data.byteLength);
+  copy.set(data);
+  return copy;
+}
+
+export async function loadPdf(pdfjs: PdfJsModule, data: Uint8Array): Promise<PdfDocument> {
+  return pdfjs.getDocument({
+    data: copyBytes(data),
+    useSystemFonts: true,
+    disableFontFace: true,
+    isEvalSupported: false,
+  }).promise;
+}
+
+export async function extractPageWords(page: PdfPage) {
+  const content = await page.getTextContent();
+  const items = content.items.filter((item) => typeof item.str === "string") as PdfTextItem[];
+  return {
+    items,
+    words: wordsFromTextItems(items),
+    textLength: pageTextLength(items),
+  };
+}
+
+export async function redactPdfToImages(
+  pdfjs: PdfJsModule,
+  data: Uint8Array,
+  targets: Targets,
+  createCanvas: CanvasFactory,
+): Promise<RedactResult> {
+  const src = await loadPdf(pdfjs, data);
+  const out = await PDFDocument.create();
+  const scale = FLATTEN_DPI / 72;
+  let hits = 0;
+  let textPages = 0;
+  let emptyTextPages = 0;
+
+  for (let i = 1; i <= src.numPages; i++) {
+    const page = await src.getPage(i);
+    const extracted = await extractPageWords(page);
+    if (extracted.textLength === 0) emptyTextPages += 1;
+    else textPages += 1;
+
+    const pageHits = scanWords(extracted.words, targets);
+    hits += pageHits.length;
+
+    const viewport = page.getViewport({ scale });
+    const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport, canvas: canvas.canvas }).promise;
+
+    ctx.fillStyle = "#000000";
+    for (const [box] of pageHits) {
+      const [x0, y0, x1, y1] = viewportRect(page, scale, box);
+      ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+    }
+
+    const jpeg = await canvas.toJpeg(FLATTEN_JPEG_QUALITY);
+    const image = await out.embedJpg(jpeg);
+    const pdfPage = out.addPage([
+      page.getViewport({ scale: 1 }).width,
+      page.getViewport({ scale: 1 }).height,
+    ]);
+    pdfPage.drawImage(image, {
+      x: 0,
+      y: 0,
+      width: pdfPage.getWidth(),
+      height: pdfPage.getHeight(),
+    });
+  }
+
+  if (src.destroy) await src.destroy();
+  const bytes = copyBytes(await out.save());
+  return {
+    bytes,
+    pageCount: src.numPages,
+    hits,
+    textPages,
+    emptyTextPages,
+  };
+}
+
+export async function outputHasTextLayer(
+  pdfjs: PdfJsModule,
+  data: Uint8Array,
+): Promise<boolean> {
+  const doc = await loadPdf(pdfjs, data);
+  for (let i = 1; i <= doc.numPages; i++) {
+    const page = await doc.getPage(i);
+    const extracted = await extractPageWords(page);
+    if (extracted.textLength > 0) {
+      if (doc.destroy) await doc.destroy();
+      return true;
+    }
+  }
+  if (doc.destroy) await doc.destroy();
+  return false;
+}

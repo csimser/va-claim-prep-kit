@@ -78,6 +78,7 @@ redaction_report*
 # Web tooling
 web/node_modules/
 web/dist/
+web/test_output/
 
 # Python
 __pycache__/
