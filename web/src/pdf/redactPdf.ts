@@ -137,6 +137,7 @@ export async function redactPdfToImages(
   targets: Targets,
   createCanvas: CanvasFactory,
   ocr?: OcrEngine,
+  onProgress?: (page: number, total: number) => void,
 ): Promise<RedactResult> {
   const src = await loadPdf(pdfjs, data);
   const out = await PDFDocument.create();
@@ -146,6 +147,7 @@ export async function redactPdfToImages(
   let emptyTextPages = 0;
 
   for (let i = 1; i <= src.numPages; i++) {
+    onProgress?.(i, src.numPages);
     const page = await src.getPage(i);
     const extracted = await extractPageWords(page);
     if (extracted.textLength === 0) emptyTextPages += 1;

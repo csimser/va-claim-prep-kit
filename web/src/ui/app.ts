@@ -1,5 +1,7 @@
 import * as pdfjs from "pdfjs-dist";
 import { buildTargets, type IdentifierInput } from "../engine";
+import { COMMON_WORD_NAMES } from "../engine/constants";
+import { norm } from "../engine/normalize";
 import { createOcrEngine, type OcrEngine } from "../ocr/recognize";
 import { createBrowserCanvas } from "../pdf/browserCanvas";
 import { loadPdf, redactPdfToImages } from "../pdf/redactPdf";
@@ -33,6 +35,11 @@ type OutputFile = {
 
 const state = {
   understood: false,
+  understandText: "",
+  zoom: 1,
+  commonWordMode: "all" as "all" | "capitalized" | "skip",
+  commonWordChosen: false,
+  pendingCommonWord: "",
   files: [] as File[],
   outputs: [] as OutputFile[],
   checked: new Set<string>(),
@@ -68,7 +75,10 @@ function captureForm(): void {
   if (!document.getElementById("last")) return;
   state.identifiers = readIdentifiers();
   const understand = document.getElementById("understand") as HTMLInputElement | null;
-  if (understand) state.understood = understand.checked;
+  if (understand) {
+    state.understandText = understand.value;
+    state.understood = understand.value.trim() === "I UNDERSTAND";
+  }
 }
 
 function $(html: string): HTMLElement {
@@ -148,7 +158,15 @@ async function runRedaction(): Promise<void> {
   try {
     captureForm();
     const input = state.identifiers;
-    const targets = buildTargets(input);
+    const common = [input.last, input.first, input.middle].find((part) => COMMON_WORD_NAMES.has(norm(part)));
+    if (common && !state.commonWordChosen) {
+      state.pendingCommonWord = common;
+      state.busy = false;
+      state.message = `${common} is also an ordinary word. Choose how to match it before redacting.`;
+      render();
+      return;
+    }
+    const targets = buildTargets({ ...input, commonWordMode: state.commonWordMode });
     const outputs: OutputFile[] = [];
     let totalPages = 0;
     for (const file of state.files) totalPages += await countPages(file);
@@ -176,6 +194,11 @@ async function runRedaction(): Promise<void> {
         targets,
         createBrowserCanvas,
         ocr ?? undefined,
+        (page, total) => {
+          state.message = `Redacting ${file.name}, page ${page} of ${total}.`;
+          const status = document.getElementById("status");
+          if (status) status.textContent = state.message;
+        },
       );
       const source = await loadPdf(pdfjs as never, data);
       const pageTexts: string[] = [];
@@ -228,11 +251,14 @@ function download(file: OutputFile): void {
 }
 
 function render(): void {
+  const scrollY = window.scrollY;
   captureForm();
   const pages = flatPages();
   const unlocked = analysisUnlocked(allPages(), state.checked);
   const current = pages[state.current];
   const root = $(`
+    <a class="skip" href="#records">Skip to records</a>
+    <p class="banner">Preview build. This is not the public release.</p>
     <h1>VA Claim Prep Kit</h1>
     <p>This page redacts record PDFs in your browser. The files stay on this computer.</p>
     <p><strong>Veterans Crisis Line: 988, then press 1.</strong></p>
@@ -241,7 +267,7 @@ function render(): void {
       <p>Redaction can miss handwriting, poor scans, stamps, and barcodes. It does not guarantee that every identifier is gone. This tool is not a VSO and does not guarantee any rating or outcome.</p>
       <p class="warning">Open every output page before you share or upload a file.</p>
       <p>If you later run analysis, only redacted text is sent to Anthropic. The original PDFs are not uploaded by this page.</p>
-      <label><input type="checkbox" id="understand" ${state.understood ? "checked" : ""}> I understand</label>
+      <label>Type I UNDERSTAND to continue <input id="understand" type="text" value="${escapeAttr(state.understandText)}" autocomplete="off"></label>
     </section>
     <section>
       <h2>Identifiers to redact</h2>
@@ -257,10 +283,18 @@ function render(): void {
       <label>State <input id="state" type="text" value="${escapeAttr(state.identifiers.state)}"></label>
       <label>ZIP <input id="zip" type="text" value="${escapeAttr(state.identifiers.zip)}"></label>
     </section>
-    <section>
+    <section id="records">
       <h2>Records</h2>
-      <div class="drop" id="drop">Drop PDF files here, or choose files. <input id="picker" type="file" accept="application/pdf" multiple></div>
-      <p>${state.files.length} file(s) selected.</p>
+      <div class="drop" id="drop">
+        <p>Drop PDF files here, or choose files.</p>
+        <input id="picker" type="file" accept="application/pdf" multiple>
+      </div>
+      <p>${state.files.length === 1 ? "1 file selected." : `${state.files.length} files selected.`}</p>
+      ${state.files.length ? `<ul class="file-list">${state.files.map((file) => `<li>${escapeAttr(file.name)}</li>`).join("")}</ul>` : ""}
+      ${state.pendingCommonWord ? `<p class="warning">${escapeAttr(state.pendingCommonWord)} is also an ordinary word. Choose how to match it.</p>
+        <button id="cw-all">Redact every occurrence</button>
+        <button id="cw-cap">Redact only capitalized occurrences</button>
+        <button id="cw-skip">Skip this name part</button>` : ""}
       <button id="redact" ${!state.understood || state.files.length === 0 || state.busy ? "disabled" : ""}>Redact</button>
       <p id="status">${escapeAttr(state.message)}</p>
     </section>
@@ -268,7 +302,9 @@ function render(): void {
       <h2>Check every page</h2>
       ${current ? `
         <p>${current.file.name}, page ${current.pageIndex + 1} of ${current.file.pageCount}</p>
-        <div class="page-view"><img alt="Redacted page" src="${current.file.pageImages[current.pageIndex]}"></div>
+        <div class="page-view"><img alt="Redacted page" src="${current.file.pageImages[current.pageIndex]}" style="width:${Math.round(state.zoom * 100)}%"></div>
+        <button id="zoom-out">Zoom out</button>
+        <button id="zoom-in">Zoom in</button>
         <label><input type="checkbox" id="checked" ${state.checked.has(pageKey(current.file.id, current.pageIndex)) ? "checked" : ""}> I checked this page</label>
         <button id="prev" ${state.current === 0 ? "disabled" : ""}>Previous page</button>
         <button id="next" ${state.current >= pages.length - 1 ? "disabled" : ""}>Next page</button>
@@ -286,7 +322,7 @@ function render(): void {
     <section>
       <h2>Analysis</h2>
       <p>${unlocked ? "Every page is marked checked." : "Analysis stays locked until every output page is marked checked."}</p>
-      <p>This build can send redacted text to Anthropic. Original PDFs are not sent. No request is made until you confirm the cost estimate.</p>
+      <p>This build can send redacted text to Anthropic. Original PDFs are not sent. No request is made until you confirm the cost estimate. A live Anthropic call has not been tested in this preview.</p>
       <label>Anthropic API key <input id="api-key" type="password" value="${escapeAttr(state.apiKey)}"></label>
       <label><input type="checkbox" id="persist-key" ${state.persistKey ? "checked" : ""}> Store the key on this computer</label>
       <p class="muted">The key stays in memory unless you check that box. Anyone who can use this browser profile can read a stored key.</p>
@@ -313,9 +349,11 @@ function render(): void {
   `);
 
   const understand = root.querySelector("#understand") as HTMLInputElement;
-  understand.addEventListener("change", () => {
-    state.understood = understand.checked;
-    render();
+  understand.addEventListener("input", () => {
+    state.understandText = understand.value;
+    state.understood = understand.value.trim() === "I UNDERSTAND";
+    const redact = root.querySelector("#redact") as HTMLButtonElement | null;
+    if (redact) redact.disabled = !state.understood || state.files.length === 0 || state.busy;
   });
 
   const picker = root.querySelector("#picker") as HTMLInputElement;
@@ -333,6 +371,32 @@ function render(): void {
 
   root.querySelector("#redact")?.addEventListener("click", () => {
     void runRedaction();
+  });
+  root.querySelector("#cw-all")?.addEventListener("click", () => {
+    state.commonWordMode = "all";
+    state.commonWordChosen = true;
+    state.pendingCommonWord = "";
+    render();
+  });
+  root.querySelector("#cw-cap")?.addEventListener("click", () => {
+    state.commonWordMode = "capitalized";
+    state.commonWordChosen = true;
+    state.pendingCommonWord = "";
+    render();
+  });
+  root.querySelector("#cw-skip")?.addEventListener("click", () => {
+    state.commonWordMode = "skip";
+    state.commonWordChosen = true;
+    state.pendingCommonWord = "";
+    render();
+  });
+  root.querySelector("#zoom-in")?.addEventListener("click", () => {
+    state.zoom = Math.min(2.5, state.zoom + 0.25);
+    render();
+  });
+  root.querySelector("#zoom-out")?.addEventListener("click", () => {
+    state.zoom = Math.max(0.5, state.zoom - 0.25);
+    render();
   });
 
   root.querySelector("#export-zip")?.addEventListener("click", () => {
@@ -402,6 +466,7 @@ function render(): void {
     });
     root.querySelector("#download")?.addEventListener("click", () => download(current.file));
   }
+  window.scrollTo(0, scrollY);
 }
 
 async function runRulesLookup(): Promise<void> {
