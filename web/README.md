@@ -5,7 +5,8 @@ This folder holds the browser redaction engine.
 Phase 1 is the TypeScript matcher. Phase 2 adds the text-layer PDF path:
 pdf.js extracts words, the matcher finds hits, each page is flattened to
 an image with black boxes, and pdf-lib writes the output PDF. Phase 3
-adds OCR for pages with little or no text.
+adds OCR for pages with little or no text. Phase 4 adds the verification
+page. Analysis stays locked until every output page is marked checked.
 
 OCR fixture results, measured in headless Chrome over HTTP with
 tesseract.js 7.0.0 and eng traineddata 4.0.0_best_int:
@@ -28,6 +29,7 @@ npm install
 npm test
 npm run parity
 npm run ocr
+npm run verify-ui
 ```
 
 `npm test` runs the matcher cases, the clinical filler check, the
@@ -35,4 +37,6 @@ common-word surname cases, the Python comparison, and the 99-page
 text-layer PDF gate. The PDF gate checks that each secret is gone from
 the output and that output pages have no text layer. `npm run ocr`
 rebuilds the scan fixture, runs tesseract.js in headless Chrome over
-HTTP, and scores the flattened output.
+HTTP, and scores the flattened output. `npm run verify-ui` opens the
+page in headless Chrome and checks that analysis stays locked until
+every page is marked checked.

@@ -1,0 +1,68 @@
+:root {
+  color: #1b1b1b;
+  background: #f4f1ea;
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.45;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+}
+
+h1, h2 {
+  font-weight: 600;
+}
+
+section {
+  background: #fff;
+  border: 1px solid #cfc6b8;
+  padding: 16px;
+  margin: 16px 0;
+}
+
+label {
+  display: block;
+  margin: 8px 0;
+}
+
+input[type="text"], input[type="password"] {
+  width: 100%;
+  max-width: 420px;
+  padding: 6px 8px;
+  font: inherit;
+}
+
+button {
+  font: inherit;
+  padding: 8px 12px;
+  margin: 8px 8px 8px 0;
+}
+
+button:disabled {
+  opacity: 0.55;
+}
+
+.drop {
+  border: 2px dashed #8a7d6b;
+  padding: 24px;
+  text-align: center;
+}
+
+.page-view img {
+  max-width: 100%;
+  border: 1px solid #ccc;
+}
+
+.warning {
+  font-weight: 700;
+}
+
+.muted {
+  color: #444;
+}
