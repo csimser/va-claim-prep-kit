@@ -1,24 +1,24 @@
 # Setup guide
 
 The main path is the browser app. The hosted page needs no install. The
-offline zip needs Python 3 and a local server. WSL is not required for
-the browser app.
+offline download is one HTML file. Open that file in the browser. WSL is
+not required for the browser app.
 
 The Python kit is the alternative. That path still uses WSL on Windows,
 plus Claude Code and the redaction tools.
 
 ## Browser app
 
-Hosted page: open the published page in a current desktop browser.
+Hosted page: open the published page in a current desktop browser. After
+the first visit, install it from the browser menu if you want it to keep
+working offline.
 
-Offline zip:
-1. Unzip the offline folder.
-2. Mac: run `sh start-mac.command`
-3. Windows: double-click `start-windows.bat`
-4. Linux: run `sh start-linux.sh`
-5. Open http://127.0.0.1:8765
+Offline file:
+1. Download `va-claim-prep.html`.
+2. Open that file in the browser.
 
-Do not open `index.html` directly. The app needs the local server.
+Redaction and OCR work without a network. Analysis still needs a
+connection to api.anthropic.com.
 
 ## Python alternative
 

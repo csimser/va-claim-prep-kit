@@ -35,13 +35,30 @@ export function findSections(snapshot: RuleSnapshot, query: string): RuleSection
   });
 }
 
+type EmbeddedRules = {
+  snapshot: RuleSnapshot;
+  sections: Record<string, string>;
+};
+
+function embeddedRules(): EmbeddedRules | undefined {
+  return (globalThis as { __RULES__?: EmbeddedRules }).__RULES__;
+}
+
 export async function loadSnapshot(base = "/rules"): Promise<RuleSnapshot> {
+  const embedded = embeddedRules();
+  if (embedded) return embedded.snapshot;
   const response = await fetch(`${base}/snapshot.json`);
   if (!response.ok) throw new Error("rating schedule snapshot is missing");
   return response.json() as Promise<RuleSnapshot>;
 }
 
 export async function loadSectionText(section: RuleSection, base = "/rules"): Promise<string> {
+  const embedded = embeddedRules();
+  if (embedded) {
+    const xml = embedded.sections[section.file];
+    if (!xml) throw new Error(`section ${section.id} is missing`);
+    return xmlToText(xml);
+  }
   const response = await fetch(`${base}/sections/${section.file}`);
   if (!response.ok) throw new Error(`section ${section.id} is missing`);
   return xmlToText(await response.text());
