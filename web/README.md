@@ -4,7 +4,22 @@ This folder holds the browser redaction engine.
 
 Phase 1 is the TypeScript matcher. Phase 2 adds the text-layer PDF path:
 pdf.js extracts words, the matcher finds hits, each page is flattened to
-an image with black boxes, and pdf-lib writes the output PDF.
+an image with black boxes, and pdf-lib writes the output PDF. Phase 3
+adds OCR for pages with little or no text.
+
+OCR fixture results, measured in headless Chrome over HTTP with
+tesseract.js 7.0.0 and eng traineddata 4.0.0_best_int:
+
+- mild scans: 33/33
+- moderate scans: 33/33
+- severe scans: 31/33
+- overall: 97/99
+
+The two misses were severe scans of `07 June 1985` and
+`Quinlan B. Testerman`. These are fixture results from this browser OCR
+path. They are not the Python tool's numbers, and they are not a
+measurement on real records. Output pages from this run had no text
+layer.
 
 Run the fixture tests from this folder:
 
@@ -12,9 +27,12 @@ Run the fixture tests from this folder:
 npm install
 npm test
 npm run parity
+npm run ocr
 ```
 
 `npm test` runs the matcher cases, the clinical filler check, the
 common-word surname cases, the Python comparison, and the 99-page
 text-layer PDF gate. The PDF gate checks that each secret is gone from
-the output and that output pages have no text layer.
+the output and that output pages have no text layer. `npm run ocr`
+rebuilds the scan fixture, runs tesseract.js in headless Chrome over
+HTTP, and scores the flattened output.

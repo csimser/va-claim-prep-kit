@@ -1,6 +1,8 @@
 import { PDFDocument } from "pdf-lib";
-import { scanWords } from "../engine/match";
+import { scanWords, type Hit, type Word } from "../engine/match";
 import type { Targets } from "../engine/targets";
+import { preprocessCanvas } from "../ocr/preprocess";
+import { OCR_DPI, type OcrEngine } from "../ocr/recognize";
 import type { CanvasFactory } from "./canvas";
 import { pageTextLength, wordsFromTextItems, type PdfTextItem } from "./extract";
 
@@ -87,11 +89,54 @@ export async function extractPageWords(page: PdfPage) {
   };
 }
 
+function scalePixelBox(
+  box: [number, number, number, number],
+  fromDpi: number,
+  toDpi: number,
+): [number, number, number, number] {
+  const scale = toDpi / fromDpi;
+  const pad = BOX_PADDING_PT * (toDpi / 72);
+  return [
+    box[0] * scale - pad,
+    box[1] * scale - pad,
+    box[2] * scale + pad,
+    box[3] * scale + pad,
+  ];
+}
+
+async function ocrPageHits(
+  page: PdfPage,
+  targets: Targets,
+  createCanvas: CanvasFactory,
+  ocr: OcrEngine,
+): Promise<Hit[]> {
+  const viewport = page.getViewport({ scale: OCR_DPI / 72 });
+  const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvasContext: ctx, viewport, canvas: canvas.canvas }).promise;
+
+  const rawCanvas = canvas.canvas as HTMLCanvasElement;
+  const prepped = preprocessCanvas(rawCanvas);
+  const passes: Array<[HTMLCanvasElement, string]> = [
+    [prepped, "3"],
+    [rawCanvas, "3"],
+  ];
+  const hits: Hit[] = [];
+  for (const [image, psm] of passes) {
+    const words: Word[] = await ocr.recognize(image, psm);
+    hits.push(...scanWords(words, targets));
+  }
+  return hits;
+}
+
 export async function redactPdfToImages(
   pdfjs: PdfJsModule,
   data: Uint8Array,
   targets: Targets,
   createCanvas: CanvasFactory,
+  ocr?: OcrEngine,
 ): Promise<RedactResult> {
   const src = await loadPdf(pdfjs, data);
   const out = await PDFDocument.create();
@@ -106,7 +151,16 @@ export async function redactPdfToImages(
     if (extracted.textLength === 0) emptyTextPages += 1;
     else textPages += 1;
 
-    const pageHits = scanWords(extracted.words, targets);
+    const scanned = extracted.textLength < TEXT_PAGE_MIN_CHARS;
+    let pageHits: Hit[] = [];
+    let ocrHits = false;
+    if (scanned) {
+      if (!ocr) throw new Error("scanned page needs an OCR engine");
+      pageHits = await ocrPageHits(page, targets, createCanvas, ocr);
+      ocrHits = true;
+    } else {
+      pageHits = scanWords(extracted.words, targets);
+    }
     hits += pageHits.length;
 
     const viewport = page.getViewport({ scale });
@@ -118,7 +172,10 @@ export async function redactPdfToImages(
 
     ctx.fillStyle = "#000000";
     for (const [box] of pageHits) {
-      const [x0, y0, x1, y1] = viewportRect(page, scale, box);
+      const rect = ocrHits
+        ? scalePixelBox(box, OCR_DPI, FLATTEN_DPI)
+        : viewportRect(page, scale, box);
+      const [x0, y0, x1, y1] = rect;
       ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
     }
 

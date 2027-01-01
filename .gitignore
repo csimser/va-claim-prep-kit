@@ -79,6 +79,7 @@ redaction_report*
 web/node_modules/
 web/dist/
 web/test_output/
+web/public/fixtures/
 
 # Python
 __pycache__/
