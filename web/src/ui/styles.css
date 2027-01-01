@@ -31,11 +31,15 @@ label {
   margin: 8px 0;
 }
 
-input[type="text"], input[type="password"] {
+input[type="text"], input[type="password"], textarea {
   width: 100%;
   max-width: 420px;
   padding: 6px 8px;
   font: inherit;
+}
+
+textarea {
+  min-height: 90px;
 }
 
 button {

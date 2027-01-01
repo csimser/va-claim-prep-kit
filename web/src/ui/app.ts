@@ -5,6 +5,13 @@ import { createBrowserCanvas } from "../pdf/browserCanvas";
 import { loadPdf, redactPdfToImages } from "../pdf/redactPdf";
 import { analysisUnlocked, pageKey, type PageRef } from "../verify/state";
 import { loadSnapshot, searchSnapshot, type RuleSnapshot } from "../rules/snapshot";
+import { createBrowserClient } from "../ai/client";
+import { estimateAnalysisCost } from "../ai/cost";
+import { getApiKey, setApiKey } from "../ai/keyStore";
+import { DEFAULT_MODEL } from "../ai/model";
+import { redactPlainText } from "../ai/redactedText";
+import { loadAnalysisState, type AnalysisState } from "../ai/resume";
+import { runInventory, runNextBatch } from "../ai/runAnalysis";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
@@ -19,6 +26,7 @@ type OutputFile = {
   bytes: Uint8Array;
   pageCount: number;
   pageImages: string[];
+  redactedText: string;
 };
 
 const state = {
@@ -32,6 +40,12 @@ const state = {
   rules: null as RuleSnapshot | null,
   rulesQuery: "",
   rulesResult: "",
+  apiKey: "",
+  persistKey: false,
+  context: "",
+  analysis: null as AnalysisState | null,
+  inventory: "",
+  estimateText: "",
   identifiers: {
     last: "",
     first: "",
@@ -159,17 +173,27 @@ async function runRedaction(): Promise<void> {
         createBrowserCanvas,
         ocr ?? undefined,
       );
+      const source = await loadPdf(pdfjs as never, data);
+      const pageTexts: string[] = [];
+      for (let i = 1; i <= source.numPages; i++) {
+        const page = await source.getPage(i);
+        const content = await page.getTextContent();
+        pageTexts.push(content.items.map((item) => ("str" in item ? item.str : "")).join(" "));
+      }
+      if (source.destroy) await source.destroy();
       outputs.push({
         id: `${file.name}-${outputs.length}`,
         name: file.name.replace(/\.pdf$/i, "") + "_redacted.pdf",
         bytes: result.bytes,
         pageCount: result.pageCount,
         pageImages: await renderOutputPages(result.bytes),
+        redactedText: redactPlainText(pageTexts.join("\n"), input),
       });
     }
     state.outputs = outputs;
     state.checked = new Set();
     state.current = 0;
+    refreshEstimate();
     state.message = "Redaction finished. Open every page and mark it checked.";
   } catch (error) {
     state.message = error instanceof Error ? error.message : String(error);
@@ -258,7 +282,16 @@ function render(): void {
     <section>
       <h2>Analysis</h2>
       <p>${unlocked ? "Every page is marked checked." : "Analysis stays locked until every output page is marked checked."}</p>
+      <p>This build can send redacted text to Anthropic. Original PDFs are not sent. No request is made until you confirm the cost estimate.</p>
+      <label>Anthropic API key <input id="api-key" type="password" value="${escapeAttr(state.apiKey)}"></label>
+      <label><input type="checkbox" id="persist-key" ${state.persistKey ? "checked" : ""}> Store the key on this computer</label>
+      <p class="muted">The key stays in memory unless you check that box. Anyone who can use this browser profile can read a stored key.</p>
+      <label>MY CONTEXT, no identifiers <textarea id="context">${escapeAttr(state.context)}</textarea></label>
+      <p id="estimate">${escapeAttr(state.estimateText || "Cost estimate appears after redaction.")}</p>
       <button id="analyze" ${unlocked ? "" : "disabled"}>Start analysis</button>
+      <button id="next-batch" ${unlocked && state.analysis ? "" : "disabled"}>Process next batch</button>
+      <button id="download-analysis" ${state.analysis?.claimAnalysis ? "" : "disabled"}>Download claim analysis</button>
+      <pre id="analysis-result">${escapeAttr(state.inventory || state.analysis?.claimAnalysis || "")}</pre>
     </section>
   `);
 
@@ -283,6 +316,23 @@ function render(): void {
 
   root.querySelector("#redact")?.addEventListener("click", () => {
     void runRedaction();
+  });
+
+  root.querySelector("#analyze")?.addEventListener("click", () => {
+    void startAnalysis();
+  });
+  root.querySelector("#next-batch")?.addEventListener("click", () => {
+    void processNextBatch();
+  });
+  root.querySelector("#download-analysis")?.addEventListener("click", () => {
+    if (!state.analysis?.claimAnalysis) return;
+    const blob = new Blob([state.analysis.claimAnalysis], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "claim_analysis.md";
+    a.click();
+    URL.revokeObjectURL(url);
   });
 
   root.querySelector("#rules-search")?.addEventListener("click", () => {
@@ -328,12 +378,91 @@ async function runRulesLookup(): Promise<void> {
   render();
 }
 
+function captureAnalysisForm(): void {
+  const key = document.getElementById("api-key") as HTMLInputElement | null;
+  const persist = document.getElementById("persist-key") as HTMLInputElement | null;
+  const context = document.getElementById("context") as HTMLTextAreaElement | null;
+  if (key) state.apiKey = key.value;
+  if (persist) state.persistKey = persist.checked;
+  if (context) state.context = context.value;
+}
+
+function refreshEstimate(): void {
+  const text = state.outputs.map((file) => file.redactedText).join("\n");
+  if (!text) {
+    state.estimateText = "Cost estimate appears after redaction.";
+    return;
+  }
+  const estimate = estimateAnalysisCost(text, Math.max(state.outputs.length, 1));
+  state.estimateText = `Model ${DEFAULT_MODEL}. Estimated input tokens: ${estimate.inputTokens}. Estimated output tokens: ${estimate.outputTokens}. Estimated cost: $${estimate.dollars.toFixed(2)}. The real bill is whatever Anthropic charges.`;
+}
+
+async function startAnalysis(): Promise<void> {
+  captureAnalysisForm();
+  if (!analysisUnlocked(allPages(), state.checked)) {
+    state.message = "Analysis stays locked until every output page is marked checked.";
+    render();
+    return;
+  }
+  setApiKey(state.apiKey, state.persistKey);
+  if (!getApiKey()) {
+    state.message = "Enter an Anthropic API key before analysis.";
+    render();
+    return;
+  }
+  refreshEstimate();
+  state.busy = true;
+  render();
+  try {
+    const client = createBrowserClient();
+    state.inventory = await runInventory(
+      client,
+      getApiKey(),
+      state.outputs.map((file) => ({ name: file.name, pages: file.pageCount })),
+    );
+    state.analysis = {
+      claimAnalysis: "",
+      nextBatch: 0,
+      context: state.context,
+      batches: state.outputs.map((file) => ({ fileName: file.name, text: file.redactedText })),
+    };
+  } catch (error) {
+    state.message = error instanceof Error ? error.message : String(error);
+  } finally {
+    state.busy = false;
+    render();
+  }
+}
+
+async function processNextBatch(): Promise<void> {
+  captureAnalysisForm();
+  if (!state.analysis) return;
+  if (!analysisUnlocked(allPages(), state.checked)) return;
+  setApiKey(state.apiKey, state.persistKey);
+  state.busy = true;
+  render();
+  try {
+    state.analysis = await runNextBatch(createBrowserClient(), getApiKey(), state.analysis);
+  } catch (error) {
+    state.message = error instanceof Error ? error.message : String(error);
+  } finally {
+    state.busy = false;
+    render();
+  }
+}
+
 async function start(): Promise<void> {
   render();
   try {
     state.rules = await loadSnapshot();
   } catch (error) {
     state.rulesResult = error instanceof Error ? error.message : String(error);
+  }
+  try {
+    const saved = await loadAnalysisState();
+    if (saved) state.analysis = saved;
+  } catch {
+    // Resume is optional if IndexedDB is unavailable.
   }
   render();
 }
