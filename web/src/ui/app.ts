@@ -258,7 +258,7 @@ function render(): void {
   const current = pages[state.current];
   const root = $(`
     <a class="skip" href="#records">Skip to records</a>
-    <p class="banner">Preview build. This is not the public release.</p>
+    <p class="banner">Browser app. PDFs stay on this computer.</p>
     <h1>VA Claim Prep Kit</h1>
     <p>This page redacts record PDFs in your browser. The files stay on this computer.</p>
     <p><strong>Veterans Crisis Line: 988, then press 1.</strong></p>
