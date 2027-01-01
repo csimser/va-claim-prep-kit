@@ -5,8 +5,8 @@ schedule, preparing a disability claim, and getting ready for C&P exams.
 Claude Code does the record review on your computer. You still decide what
 to claim, and you still file with a real representative.
 
-This kit was put together after going through the process. It is shared so
-the next person has an easier start.
+I built this after going through the claim process myself. I'm sharing it
+so the next person has an easier start.
 
 ## Limits
 
@@ -185,13 +185,14 @@ When exams are scheduled, use `prompts/CP_EXAM_PREP_PROMPT.md`. It walks
 through each documented condition against the rating criteria so you can
 describe real symptoms accurately and completely.
 
-Describe worst days as well as better ones. Do not take pain medication
+Describe your worst days, not your best ones. Do not take pain medication
 before a musculoskeletal exam. Stop range-of-motion testing at the pain.
-At a mental health exam, do not answer "I'm fine" out of habit. Describe
-functional impact: what the condition stops you from doing at work and at
-home.
+At a mental health exam, never say "I'm fine" out of reflex. Always
+describe functional impact: what the condition stops you from doing at
+work and at home.
 
-Do not exaggerate. Examiners and raters read the whole record.
+Do not exaggerate. It is wrong, and it works against you. Examiners and
+raters read the whole record.
 
 ### Step 9. Read your results
 

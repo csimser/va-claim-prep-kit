@@ -157,24 +157,25 @@ phrasing in it. Put my answers in it.
 
 ## C&P reminders to include at the end
 
-- Describe worst days as well as better days. Rating criteria are written
-  around how a condition limits you when it is active. If you only
-  describe a good day, that is what gets documented.
+- Describe your worst days, not your best days. Rating criteria are
+  written around how a condition limits you when it is active. If you
+  only describe a good day, that is what gets documented. Both are true.
+  Make sure the bad days are on the record too.
 - Do not take pain medication before a musculoskeletal exam. You will
   present as less limited than you are, and that number is what gets
   written down.
 - Stop range-of-motion testing at the pain. Do not push through it. Where
   pain begins is the measurement that matters. Pushing through gives a
   number that does not reflect functional range.
-- At a mental health exam, do not reflexively say "I'm fine." Answer
-  accurately, including the parts that are hard to say out loud. If you
+- At a mental health exam, never reflexively say "I'm fine." Answer
+  honestly, including the parts that are hard to say out loud. If you
   struggle to talk about it, say that. It is relevant information.
-- Describe functional impact. Not just "my back hurts," but what it stops
-  you from doing: what you cannot lift, how long you can stand, what you
-  have stopped doing with family, what you miss work for. Functional loss
-  is what the criteria measure.
+- Always describe functional impact. Not just "my back hurts," but what
+  it stops you from doing: what you cannot lift, how long you can stand,
+  what you have stopped doing with family, what you miss work for.
+  Functional loss is what the criteria measure.
 - Do not minimize, and do not exaggerate. Both distort the record. The
-  exam is a measurement.
+  exam is a measurement, not a performance.
 - Bring your own notes. "About twelve days a month, worst in the winter"
   is more useful than "pretty often."
 - If the examiner rushes you or does not ask about something that affects
@@ -200,7 +201,7 @@ END OF PROMPT
 
 ## Notes on using this
 
-- Answer accurately, including the parts that make you look worse than
+- Answer honestly, including the parts that make you look worse than
   you like to admit. That is the point of the exercise.
 
 - If it starts telling you what to say instead of asking what is true,
