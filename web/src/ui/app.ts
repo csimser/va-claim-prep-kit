@@ -1,0 +1,296 @@
+import * as pdfjs from "pdfjs-dist";
+import { buildTargets, type IdentifierInput } from "../engine";
+import { createOcrEngine, type OcrEngine } from "../ocr/recognize";
+import { createBrowserCanvas } from "../pdf/browserCanvas";
+import { loadPdf, redactPdfToImages } from "../pdf/redactPdf";
+import { analysisUnlocked, pageKey, type PageRef } from "../verify/state";
+
+pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+  "pdfjs-dist/build/pdf.worker.min.mjs",
+  import.meta.url,
+).toString();
+
+const PAGE_WARN = 300;
+
+type OutputFile = {
+  id: string;
+  name: string;
+  bytes: Uint8Array;
+  pageCount: number;
+  pageImages: string[];
+};
+
+const state = {
+  understood: false,
+  files: [] as File[],
+  outputs: [] as OutputFile[],
+  checked: new Set<string>(),
+  current: 0,
+  busy: false,
+  message: "",
+  identifiers: {
+    last: "",
+    first: "",
+    middle: "",
+    dob: "",
+    ssn: "",
+    edipi: "",
+    street: "",
+    city: "",
+    state: "",
+    zip: "",
+  } as IdentifierInput,
+};
+
+function captureForm(): void {
+  if (!document.getElementById("last")) return;
+  state.identifiers = readIdentifiers();
+  const understand = document.getElementById("understand") as HTMLInputElement | null;
+  if (understand) state.understood = understand.checked;
+}
+
+function $(html: string): HTMLElement {
+  const root = document.getElementById("app");
+  if (!root) throw new Error("missing app root");
+  root.innerHTML = html;
+  return root;
+}
+
+function field(id: string): string {
+  const el = document.getElementById(id) as HTMLInputElement | null;
+  return el ? el.value.trim() : "";
+}
+
+function readIdentifiers(): IdentifierInput {
+  return {
+    last: field("last"),
+    first: field("first"),
+    middle: field("middle"),
+    dob: field("dob"),
+    ssn: field("ssn"),
+    edipi: field("edipi"),
+    street: field("street"),
+    city: field("city"),
+    state: field("state"),
+    zip: field("zip"),
+  };
+}
+
+function allPages(): PageRef[] {
+  const pages: PageRef[] = [];
+  for (const file of state.outputs) {
+    for (let i = 0; i < file.pageCount; i++) pages.push({ fileId: file.id, pageIndex: i });
+  }
+  return pages;
+}
+
+function flatPages(): Array<{ file: OutputFile; pageIndex: number }> {
+  const pages: Array<{ file: OutputFile; pageIndex: number }> = [];
+  for (const file of state.outputs) {
+    for (let i = 0; i < file.pageCount; i++) pages.push({ file, pageIndex: i });
+  }
+  return pages;
+}
+
+async function renderOutputPages(bytes: Uint8Array): Promise<string[]> {
+  const doc = await loadPdf(pdfjs as never, bytes);
+  const images: string[] = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const page = await doc.getPage(i);
+    const viewport = page.getViewport({ scale: 1.2 });
+    const canvas = createBrowserCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+    const ctx = canvas.getContext("2d");
+    await page.render({ canvasContext: ctx, viewport, canvas: canvas.canvas }).promise;
+    const jpeg = await canvas.toJpeg(0.8);
+    let binary = "";
+    for (const b of jpeg) binary += String.fromCharCode(b);
+    images.push(`data:image/jpeg;base64,${btoa(binary)}`);
+  }
+  if (doc.destroy) await doc.destroy();
+  return images;
+}
+
+async function countPages(file: File): Promise<number> {
+  const data = new Uint8Array(await file.arrayBuffer());
+  const doc = await loadPdf(pdfjs as never, data);
+  const n = doc.numPages;
+  if (doc.destroy) await doc.destroy();
+  return n;
+}
+
+async function runRedaction(): Promise<void> {
+  state.busy = true;
+  state.message = "Reading files.";
+  render();
+  let ocr: OcrEngine | null = null;
+  try {
+    captureForm();
+    const input = state.identifiers;
+    const targets = buildTargets(input);
+    const outputs: OutputFile[] = [];
+    let totalPages = 0;
+    for (const file of state.files) totalPages += await countPages(file);
+    if (totalPages > PAGE_WARN) {
+      state.message = `This set has ${totalPages} pages. Processing continues one page at a time, and it may take a long time.`;
+      render();
+    }
+    for (const file of state.files) {
+      state.message = `Redacting ${file.name}.`;
+      render();
+      const data = new Uint8Array(await file.arrayBuffer());
+      const probe = await loadPdf(pdfjs as never, data);
+      let needsOcr = false;
+      for (let i = 1; i <= probe.numPages; i++) {
+        const page = await probe.getPage(i);
+        const content = await page.getTextContent();
+        const text = content.items.map((item) => ("str" in item ? item.str : "")).join("");
+        if (text.length < 100) needsOcr = true;
+      }
+      if (probe.destroy) await probe.destroy();
+      if (needsOcr && !ocr) ocr = await createOcrEngine("/tesseract");
+      const result = await redactPdfToImages(
+        pdfjs as never,
+        data,
+        targets,
+        createBrowserCanvas,
+        ocr ?? undefined,
+      );
+      outputs.push({
+        id: `${file.name}-${outputs.length}`,
+        name: file.name.replace(/\.pdf$/i, "") + "_redacted.pdf",
+        bytes: result.bytes,
+        pageCount: result.pageCount,
+        pageImages: await renderOutputPages(result.bytes),
+      });
+    }
+    state.outputs = outputs;
+    state.checked = new Set();
+    state.current = 0;
+    state.message = "Redaction finished. Open every page and mark it checked.";
+  } catch (error) {
+    state.message = error instanceof Error ? error.message : String(error);
+  } finally {
+    if (ocr) await ocr.terminate();
+    state.busy = false;
+    render();
+  }
+}
+
+function escapeAttr(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;");
+}
+
+function download(file: OutputFile): void {
+  const copy = new Uint8Array(file.bytes.byteLength);
+  copy.set(file.bytes);
+  const blob = new Blob([copy.buffer], { type: "application/pdf" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = file.name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function render(): void {
+  captureForm();
+  const pages = flatPages();
+  const unlocked = analysisUnlocked(allPages(), state.checked);
+  const current = pages[state.current];
+  const root = $(`
+    <h1>VA Claim Prep Kit</h1>
+    <p>This page redacts record PDFs in your browser. The files stay on this computer.</p>
+    <p><strong>Veterans Crisis Line: 988, then press 1.</strong></p>
+    <section>
+      <h2>Read this first</h2>
+      <p>Redaction can miss handwriting, poor scans, stamps, and barcodes. It does not guarantee that every identifier is gone. This tool is not a VSO and does not guarantee any rating or outcome.</p>
+      <p class="warning">Open every output page before you share or upload a file.</p>
+      <p>If you later run analysis, only redacted text is sent to Anthropic. The original PDFs are not uploaded by this page.</p>
+      <label><input type="checkbox" id="understand" ${state.understood ? "checked" : ""}> I understand</label>
+    </section>
+    <section>
+      <h2>Identifiers to redact</h2>
+      <p class="muted">These values stay in memory for this session. They are not written to disk.</p>
+      <label>Last name <input id="last" type="text" value="${escapeAttr(state.identifiers.last)}"></label>
+      <label>First name <input id="first" type="text" value="${escapeAttr(state.identifiers.first)}"></label>
+      <label>Middle name <input id="middle" type="text" value="${escapeAttr(state.identifiers.middle)}"></label>
+      <label>Date of birth <input id="dob" type="text" placeholder="MM/DD/YYYY" value="${escapeAttr(state.identifiers.dob)}"></label>
+      <label>SSN <input id="ssn" type="password" value="${escapeAttr(state.identifiers.ssn)}"></label>
+      <label>DOD ID <input id="edipi" type="text" value="${escapeAttr(state.identifiers.edipi)}"></label>
+      <label>Street <input id="street" type="text" value="${escapeAttr(state.identifiers.street)}"></label>
+      <label>City <input id="city" type="text" value="${escapeAttr(state.identifiers.city)}"></label>
+      <label>State <input id="state" type="text" value="${escapeAttr(state.identifiers.state)}"></label>
+      <label>ZIP <input id="zip" type="text" value="${escapeAttr(state.identifiers.zip)}"></label>
+    </section>
+    <section>
+      <h2>Records</h2>
+      <div class="drop" id="drop">Drop PDF files here, or choose files. <input id="picker" type="file" accept="application/pdf" multiple></div>
+      <p>${state.files.length} file(s) selected.</p>
+      <button id="redact" ${!state.understood || state.files.length === 0 || state.busy ? "disabled" : ""}>Redact</button>
+      <p id="status">${escapeAttr(state.message)}</p>
+    </section>
+    <section>
+      <h2>Check every page</h2>
+      ${current ? `
+        <p>${current.file.name}, page ${current.pageIndex + 1} of ${current.file.pageCount}</p>
+        <div class="page-view"><img alt="Redacted page" src="${current.file.pageImages[current.pageIndex]}"></div>
+        <label><input type="checkbox" id="checked" ${state.checked.has(pageKey(current.file.id, current.pageIndex)) ? "checked" : ""}> I checked this page</label>
+        <button id="prev" ${state.current === 0 ? "disabled" : ""}>Previous page</button>
+        <button id="next" ${state.current >= pages.length - 1 ? "disabled" : ""}>Next page</button>
+        <button id="download">Download this redacted PDF</button>
+      ` : "<p>No redacted pages yet.</p>"}
+    </section>
+    <section>
+      <h2>Analysis</h2>
+      <p>${unlocked ? "Every page is marked checked." : "Analysis stays locked until every output page is marked checked."}</p>
+      <button id="analyze" ${unlocked ? "" : "disabled"}>Start analysis</button>
+    </section>
+  `);
+
+  const understand = root.querySelector("#understand") as HTMLInputElement;
+  understand.addEventListener("change", () => {
+    state.understood = understand.checked;
+    render();
+  });
+
+  const picker = root.querySelector("#picker") as HTMLInputElement;
+  picker.addEventListener("change", () => {
+    state.files = Array.from(picker.files ?? []);
+    render();
+  });
+  const drop = root.querySelector("#drop") as HTMLElement;
+  drop.addEventListener("dragover", (event) => event.preventDefault());
+  drop.addEventListener("drop", (event) => {
+    event.preventDefault();
+    state.files = Array.from(event.dataTransfer?.files ?? []).filter((file) => file.name.toLowerCase().endsWith(".pdf"));
+    render();
+  });
+
+  root.querySelector("#redact")?.addEventListener("click", () => {
+    void runRedaction();
+  });
+
+  if (current) {
+    const box = root.querySelector("#checked") as HTMLInputElement;
+    box.addEventListener("change", () => {
+      const key = pageKey(current.file.id, current.pageIndex);
+      if (box.checked) state.checked.add(key);
+      else state.checked.delete(key);
+      render();
+    });
+    root.querySelector("#prev")?.addEventListener("click", () => {
+      state.current = Math.max(0, state.current - 1);
+      render();
+    });
+    root.querySelector("#next")?.addEventListener("click", () => {
+      state.current = Math.min(pages.length - 1, state.current + 1);
+      render();
+    });
+    root.querySelector("#download")?.addEventListener("click", () => download(current.file));
+  }
+}
+
+render();

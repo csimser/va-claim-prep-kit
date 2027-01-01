@@ -7,6 +7,7 @@
     "test": "vitest run",
     "parity": "vitest run tests/parity.test.ts",
     "ocr": "node scripts/measure_ocr.mjs",
+    "verify-ui": "node scripts/check_verify_ui.mjs",
     "build": "vite build"
   },
   "devDependencies": {
