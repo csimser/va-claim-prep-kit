@@ -12,6 +12,7 @@ import { DEFAULT_MODEL } from "../ai/model";
 import { redactPlainText } from "../ai/redactedText";
 import { loadAnalysisState, type AnalysisState } from "../ai/resume";
 import { runInventory, runNextBatch } from "../ai/runAnalysis";
+import { continueExamPrep, startExamPrep } from "../ai/examPrep";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
@@ -46,6 +47,8 @@ const state = {
   analysis: null as AnalysisState | null,
   inventory: "",
   estimateText: "",
+  examPrep: "",
+  examAnswer: "",
   identifiers: {
     last: "",
     first: "",
@@ -293,6 +296,14 @@ function render(): void {
       <button id="download-analysis" ${state.analysis?.claimAnalysis ? "" : "disabled"}>Download claim analysis</button>
       <pre id="analysis-result">${escapeAttr(state.inventory || state.analysis?.claimAnalysis || "")}</pre>
     </section>
+    <section>
+      <h2>Exam prep</h2>
+      <p>Exam prep needs a completed claim analysis. Describe your worst days, not your best days.</p>
+      <button id="exam-start" ${state.analysis?.claimAnalysis ? "" : "disabled"}>Start exam prep</button>
+      <label>Your answer <textarea id="exam-answer">${escapeAttr(state.examAnswer)}</textarea></label>
+      <button id="exam-continue" ${state.examPrep ? "" : "disabled"}>Send answer</button>
+      <pre id="exam-result">${escapeAttr(state.examPrep)}</pre>
+    </section>
   `);
 
   const understand = root.querySelector("#understand") as HTMLInputElement;
@@ -318,6 +329,12 @@ function render(): void {
     void runRedaction();
   });
 
+  root.querySelector("#exam-start")?.addEventListener("click", () => {
+    void beginExamPrep();
+  });
+  root.querySelector("#exam-continue")?.addEventListener("click", () => {
+    void sendExamAnswer();
+  });
   root.querySelector("#analyze")?.addEventListener("click", () => {
     void startAnalysis();
   });
@@ -449,6 +466,47 @@ async function processNextBatch(): Promise<void> {
     state.busy = false;
     render();
   }
+}
+
+async function beginExamPrep(): Promise<void> {
+  captureAnalysisForm();
+  setApiKey(state.apiKey, state.persistKey);
+  if (!state.analysis?.claimAnalysis) {
+    state.message = "Exam prep needs a completed claim analysis.";
+    render();
+    return;
+  }
+  if (!getApiKey()) {
+    state.message = "Enter an Anthropic API key before exam prep.";
+    render();
+    return;
+  }
+  try {
+    state.examPrep = await startExamPrep(createBrowserClient(), getApiKey(), state.analysis.claimAnalysis);
+  } catch (error) {
+    state.message = error instanceof Error ? error.message : String(error);
+  }
+  render();
+}
+
+async function sendExamAnswer(): Promise<void> {
+  captureAnalysisForm();
+  const answer = document.getElementById("exam-answer") as HTMLTextAreaElement | null;
+  state.examAnswer = answer ? answer.value : state.examAnswer;
+  if (!state.analysis?.claimAnalysis || !state.examPrep) return;
+  try {
+    state.examPrep = await continueExamPrep(
+      createBrowserClient(),
+      getApiKey(),
+      state.analysis.claimAnalysis,
+      state.examPrep,
+      state.examAnswer,
+    );
+    state.examAnswer = "";
+  } catch (error) {
+    state.message = error instanceof Error ? error.message : String(error);
+  }
+  render();
 }
 
 async function start(): Promise<void> {
