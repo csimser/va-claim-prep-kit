@@ -4,6 +4,7 @@ import { createOcrEngine, type OcrEngine } from "../ocr/recognize";
 import { createBrowserCanvas } from "../pdf/browserCanvas";
 import { loadPdf, redactPdfToImages } from "../pdf/redactPdf";
 import { analysisUnlocked, pageKey, type PageRef } from "../verify/state";
+import { loadSnapshot, searchSnapshot, type RuleSnapshot } from "../rules/snapshot";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
@@ -28,6 +29,9 @@ const state = {
   current: 0,
   busy: false,
   message: "",
+  rules: null as RuleSnapshot | null,
+  rulesQuery: "",
+  rulesResult: "",
   identifiers: {
     last: "",
     first: "",
@@ -244,6 +248,14 @@ function render(): void {
       ` : "<p>No redacted pages yet.</p>"}
     </section>
     <section>
+      <h2>Rating schedule</h2>
+      <p id="rules-date">${state.rules ? `Snapshot issue date: ${state.rules.issueDate}. ${state.rules.sectionCount} sections.` : "Loading the bundled rating schedule."}</p>
+      <p class="muted">This is a dated snapshot. The current text at ecfr.gov governs a filing. There is no refresh button in this build.</p>
+      <label>Section or diagnostic code <input id="rules-query" type="text" value="${escapeAttr(state.rulesQuery)}"></label>
+      <button id="rules-search">Look up</button>
+      <pre id="rules-result">${escapeAttr(state.rulesResult)}</pre>
+    </section>
+    <section>
       <h2>Analysis</h2>
       <p>${unlocked ? "Every page is marked checked." : "Analysis stays locked until every output page is marked checked."}</p>
       <button id="analyze" ${unlocked ? "" : "disabled"}>Start analysis</button>
@@ -273,6 +285,12 @@ function render(): void {
     void runRedaction();
   });
 
+  root.querySelector("#rules-search")?.addEventListener("click", () => {
+    const input = root.querySelector("#rules-query") as HTMLInputElement | null;
+    state.rulesQuery = input ? input.value.trim() : "";
+    void runRulesLookup();
+  });
+
   if (current) {
     const box = root.querySelector("#checked") as HTMLInputElement;
     box.addEventListener("change", () => {
@@ -293,4 +311,31 @@ function render(): void {
   }
 }
 
-render();
+async function runRulesLookup(): Promise<void> {
+  if (!state.rules) {
+    state.rulesResult = "The rating schedule snapshot is not loaded.";
+    render();
+    return;
+  }
+  try {
+    const hits = await searchSnapshot(state.rules, state.rulesQuery);
+    state.rulesResult = hits.length
+      ? hits.map((hit) => `${hit.id}: ${hit.title}\n${hit.excerpt}`).join("\n\n")
+      : "No matching section in this snapshot.";
+  } catch (error) {
+    state.rulesResult = error instanceof Error ? error.message : String(error);
+  }
+  render();
+}
+
+async function start(): Promise<void> {
+  render();
+  try {
+    state.rules = await loadSnapshot();
+  } catch (error) {
+    state.rulesResult = error instanceof Error ? error.message : String(error);
+  }
+  render();
+}
+
+void start();

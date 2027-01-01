@@ -7,6 +7,9 @@ pdf.js extracts words, the matcher finds hits, each page is flattened to
 an image with black boxes, and pdf-lib writes the output PDF. Phase 3
 adds OCR for pages with little or no text. Phase 4 adds the verification
 page. Analysis stays locked until every output page is marked checked.
+Phase 5 bundles a dated 38 CFR Part 4 snapshot and a section lookup.
+The snapshot issue date is shown on the page. This build has no live
+refresh button.
 
 OCR fixture results, measured in headless Chrome over HTTP with
 tesseract.js 7.0.0 and eng traineddata 4.0.0_best_int:
