@@ -2,7 +2,7 @@
 """
 test_redact.py -- fixture test harness for redact.py.
 
-EVERY value in this file is FAKE. Nothing here touches the real records in
+Every value in this file is fake. Nothing here touches real records in
 originals/. The harness builds its own synthetic PDFs in
 test_fixtures/, redacts them into test_output/, and measures catch rate.
 
@@ -12,7 +12,7 @@ Three levels of test:
                   it isolates detection logic from PDF/OCR noise.
   2. text PDF  -- real PDF with a real text layer, redacted end to end with
                   flattening off, then the output text layer is re-extracted
-                  and checked to prove the value is GONE (not just covered).
+                  and checked to prove the value is gone, not just covered.
   3. scan PDF  -- text rendered to a deliberately degraded raster (low
                   contrast, blur, noise, skew), embedded as an image-only
                   page, redacted through the OCR path, then the output raster
@@ -20,9 +20,17 @@ Three levels of test:
                   and without preprocessing, to measure what #6 bought.
 
 Usage:
-  python3 test_redact.py              # levels 1 and 2
-  python3 test_redact.py --ocr        # all three (slower)
-  python3 test_redact.py --ocr-only
+  python3 test_redact.py                 # levels 1 and 2
+  python3 test_redact.py --ocr           # levels 1, 2, and 3 (slower)
+  python3 test_redact.py --ocr-only      # level 3 only
+  python3 test_redact.py --preproc=on    # level 3, preprocessing on
+  python3 test_redact.py --preproc=off   # level 3, preprocessing off
+  python3 test_redact.py --groups=ssn    # limit to named case groups
+
+Exit status is 0 only when every required check passes. Level 1 and level 2
+must catch every case, and the clinical filler lines must stay unredacted.
+In OCR mode, every case in the selected OCR run must also pass. A missing
+Tesseract binary is a failure when OCR was requested.
 """
 
 import io
@@ -340,7 +348,7 @@ def run_common_word_name_test():
 
     out = {}
     for mode, answer in (("redact every occurrence", "a"),
-                         ("only capitalised", "c")):
+                         ("only capitalized", "c")):
         answers = ["Gray", "Quinlan", "Beauregard", answer,
                    "", "", F_DOB, F_EDIPI,
                    F_STREET, F_CITY, F_STATE, F_ZIP, ""]
@@ -550,13 +558,15 @@ def main():
     for ln in skipped:
         print(f"  {ln.strip()}")
 
-    grand = []
+    failed = False
 
     if do_fast:
         # ---- level 1 --------------------------------------------------
         res = run_matcher_tests(targets, cases)
-        grand.append(summarize("LEVEL 1  matcher (scan_words on tokenized lines)",
-                               res))
+        ok1, total1 = summarize("Level 1: matcher (scan_words on tokenized lines)",
+                                res)
+        if ok1 != total1:
+            failed = True
 
         over = [r for r in res if r["over"]]
         print(f"\n  Over-redaction inside case lines: {len(over)} case(s)")
@@ -570,10 +580,12 @@ def main():
         for line, labels, boxed in bad:
             print(f"    {line}")
             print(f"      boxed={boxed} labels={labels}")
+        if bad:
+            failed = True
 
         # ---- common-word surname ------------------------------------
         modes, clinical = run_common_word_name_test()
-        print("\n\nCOMMON-WORD SURNAME  last name = \"Gray\"")
+        print("\n\nCommon-word surname, last name = \"Gray\"")
         print("-" * 72)
         print(f"  {len(clinical)} innocent clinical phrases tested, "
               f"3 genuine surname uses tested.\n")
@@ -608,16 +620,19 @@ def main():
             res2.append({"group": group, "desc": desc, "line": line,
                          "secret": secret, "labels": [], "boxed": None,
                          "ok": norm(secret) not in remaining, "over": []})
-        grand.append(summarize(
-            "LEVEL 2  text-layer PDF, end to end (value REMOVED from output)",
-            res2))
+        ok2, total2 = summarize(
+            "Level 2: text-layer PDF, end to end (value removed from output)",
+            res2)
+        if ok2 != total2:
+            failed = True
         print(f"\n  redactions applied: {rep['total']}  "
               f"fuzzy: {len(rep['fuzzy_hits'])}")
 
     # ---- level 3 ------------------------------------------------------
     if do_ocr:
         if not have_tess:
-            print("\n  tesseract not available -- skipping OCR level")
+            print("\n  Tesseract is not available. OCR tests cannot run.")
+            failed = True
         else:
             FIX_DIR.mkdir(exist_ok=True)
             OUT_DIR.mkdir(exist_ok=True)
@@ -633,8 +648,8 @@ def main():
                 which = (False,)
 
             for pre_on in which:
-                # baseline = one raw pass, the old behaviour; then the new
-                # default pass table with preprocessing on
+                # Baseline is one raw pass. The default table uses two passes
+                # with preprocessing on.
                 redact.OCR_PREPROCESS = pre_on
                 redact.OCR_PASSES = ([("pre", 3), ("raw", 3)] if pre_on
                                      else [("raw", 3)])
@@ -672,7 +687,10 @@ def main():
                                  "over": []})
                 tag = "preprocessing ON + 2 passes" if pre_on else \
                       "preprocessing OFF, single raw pass (baseline)"
-                summarize(f"LEVEL 3  degraded scan by severity -- {tag}", res3)
+                ok3, total3 = summarize(
+                    f"Level 3: degraded scan by severity, {tag}", res3)
+                if ok3 != total3:
+                    failed = True
                 print(f"\n  redactions applied: {rep['total']}  "
                       f"low-conf pages: {len(rep['low_conf_pages'])}  "
                       f"fuzzy: {len(rep['fuzzy_hits'])}")
@@ -682,9 +700,14 @@ def main():
                       f"[lower = more over-redaction OR worse OCR]")
 
     print("\n" + "=" * 72)
+    if failed:
+        print("  One or more required checks failed.")
+    else:
+        print("  Required checks passed.")
     print("  Fixture tests only. Real records were never opened.")
     print("=" * 72)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

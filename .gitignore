@@ -1,25 +1,21 @@
-# =============================================================================
-# DO NOT DELETE OR WEAKEN THIS FILE.
+# Do not delete or weaken this file.
 #
-# WHY THIS EXISTS:
-# This kit is used with real medical records containing your name, SSN, DOD ID,
+# This kit is used with real medical records that contain name, SSN, DOD ID,
 # date of birth, address, and full medical history. If you fork this repo, or
-# `git init` in your working copy to track your own changes, a single careless
-# `git add .` would commit that data — and if you then push to a public host,
-# it is permanently exposed. Deleting a file in a later commit does NOT remove
-# it from git history; it stays recoverable forever.
+# run git init in a working copy, a careless git add . would commit that data.
+# If you then push to a public host, it is permanently exposed. Deleting a
+# file in a later commit does not remove it from git history.
 #
-# This file makes that mistake very hard to make by accident.
+# This file makes that mistake harder to make by accident.
 #
-# RULES:
+# Rules:
 #   1. Do not remove entries from this file.
-#   2. Never use `git add -f` / `--force` on anything below.
-#   3. Before ANY `git push`, run `git status` and read it.
-#   4. If you must track a sample document, make sure it is a synthetic fake —
-#      not a redacted real one. Redaction is best-effort, not a guarantee.
-# =============================================================================
+#   2. Never use git add -f or --force on anything below.
+#   3. Before any git push, run git status and read it.
+#   4. If you must track a sample document, make sure it is a synthetic fake,
+#      not a redacted real one. Redaction is best-effort.
 
-# --- Your documents. The originals are unredacted by definition. -------------
+# Your documents. The originals are unredacted by definition.
 originals/
 redacted_output/
 originals_copy/
@@ -31,12 +27,12 @@ VA Documents/
 scans/
 my_records/
 
-# --- Every PDF, anywhere. Deliberately broad: the cost of a false positive ---
-# --- is "I had to think about it"; the cost of a false negative is your PII. --
+# Every PDF, anywhere. A false positive costs a moment of thought. A false
+# negative can expose PII.
 *.pdf
 *.PDF
 
-# --- Other document formats records commonly arrive in ----------------------
+# Other document formats records commonly arrive in
 *.doc
 *.docx
 *.rtf
@@ -52,7 +48,7 @@ my_records/
 *.7z
 *.rar
 
-# --- Analysis output. Contains your full medical history in plain text. ------
+# Analysis output. Contains medical history in plain text.
 claim_analysis.md
 claim_analysis*.md
 *claim_analysis*
@@ -68,16 +64,16 @@ my_notes*
 personal*
 private*
 
-# --- Redaction run reports (list what was found, and where) ------------------
+# Redaction run reports (list what was found, and where)
 redaction_report*
 *_report.txt
 *_report.md
 *.log
 
-# --- Downloaded regulation snapshot (large, dated, and re-downloadable) ------
+# Downloaded regulation snapshot (large, dated, and re-downloadable)
 38cfr_part4/
 
-# --- Python ------------------------------------------------------------------
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
@@ -90,14 +86,14 @@ ENV/
 .pytest_cache/
 .mypy_cache/
 
-# --- Test scratch (test_redact.py builds synthetic fixtures at runtime) ------
+# Test scratch (test_redact.py builds synthetic fixtures at runtime)
 test_output/
 test_fixtures/
 tmp/
 temp/
 scratch/
 
-# --- OS / editor cruft -------------------------------------------------------
+# OS / editor files
 .DS_Store
 Thumbs.db
 desktop.ini
@@ -108,7 +104,7 @@ desktop.ini
 .vscode/
 *:Zone.Identifier
 
-# --- Secrets (should never be here, but cheap insurance) ---------------------
+# Secrets
 .env
 .env.*
 *.key
