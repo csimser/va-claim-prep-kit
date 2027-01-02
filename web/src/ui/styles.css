@@ -482,6 +482,13 @@ button:disabled {
 
 .confirm input { width: 20px; height: 20px; }
 
+.rated-form {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.rated-form label { display: grid; gap: 4px; }
+
 .estimate-table {
   width: 100%;
   border-collapse: collapse;

@@ -17,6 +17,13 @@ import { BETA_NOTE, PROVIDERS, type ProviderId } from "../ai/providers";
 import { redactPlainText } from "../ai/redactedText";
 import { loadAnalysisState, type AnalysisState } from "../ai/resume";
 import { runInventory, runNextBatch } from "../ai/runAnalysis";
+import {
+  RATING_SOURCE_NOTE,
+  RECENT_RECORD_NOTE,
+  ratedContext,
+  reviewRatedConditions,
+  type RatedCondition,
+} from "../ai/increaseReview";
 import { continueExamPrep, startExamPrep } from "../ai/examPrep";
 import { buildClaudeCodeZip } from "../export/zipExport";
 import { buildChatBatches, zipChatBatch } from "../export/chatExport";
@@ -63,6 +70,9 @@ const state = {
   apiKey: "",
   persistKey: false,
   context: "",
+  ratedAnswer: "" as "" | "yes" | "no",
+  ratedConditions: [] as RatedCondition[],
+  increaseReport: "",
   analysis: null as AnalysisState | null,
   inventory: "",
   estimateText: "",
@@ -814,6 +824,27 @@ function kitView(
       <section>
         <h1>Analysis</h1>
         <p>${unlocked ? "Every page is marked checked." : "Analysis stays locked until every output page is marked checked."}</p>
+        <h2>Are you already rated for any conditions?</h2>
+        <p>${RATING_SOURCE_NOTE}</p>
+        <p>${RECENT_RECORD_NOTE}</p>
+        <p>
+          <button id="rated-yes" ${unlocked ? "" : "disabled"}>Yes, enter rated conditions</button>
+          <button id="rated-no" ${unlocked ? "" : "disabled"}>No, skip this step</button>
+        </p>
+        ${state.ratedAnswer === "yes" ? `
+          <div class="rated-form">
+            <label>Condition name <input id="rated-name" type="text"></label>
+            <label>Diagnostic code, if known <input id="rated-code" type="text"></label>
+            <label>Current percentage <input id="rated-percent" type="number" min="0" max="100"></label>
+            <label>Effective date <input id="rated-date" type="date"></label>
+            <label>Or years rated <input id="rated-years" type="number" min="0"></label>
+            <button id="rated-add">Add this condition</button>
+          </div>
+          ${state.ratedConditions.length ? `<ul>${state.ratedConditions.map((condition) => `<li>${escapeAttr(condition.name)}; code ${escapeAttr(condition.diagnosticCode || "not entered")}; ${condition.percent}%; ${escapeAttr(condition.effectiveDate || condition.yearsRated || "date not entered")}</li>`).join("")}</ul>` : "<p>No rated condition entered yet.</p>"}
+          <button id="rated-review" ${state.ratedConditions.length ? "" : "disabled"}>Review rated conditions</button>
+          <pre id="increase-report">${escapeAttr(state.increaseReport)}</pre>
+        ` : ""}
+        ${state.ratedAnswer === "no" ? "<p>Rated-condition review was skipped. The analysis steps below are unchanged.</p>" : ""}
         <p>An API key is a secret that lets this page send redacted text to a company and charge your account. Original PDFs are not sent.</p>
         ${choiceHtml()}
         ${guideHtml()}
@@ -875,7 +906,7 @@ function kitView(
       </section>
       <section>
         <h2>Rating schedule</h2>
-        <p id="rules-date">${state.rules ? `Snapshot issue date: ${state.rules.issueDate}. ${state.rules.sectionCount} sections.` : "Loading the bundled rating schedule."}</p>
+        <p id="rules-date">${state.rules ? `Snapshot issue date: ${state.rules.issueDate}. ${state.rules.sectionCount} sections, including Part 4 and the Part 3 sections used for increase review.` : "Loading the bundled rating schedule."}</p>
         <p class="muted">This is a dated snapshot. The current text at ecfr.gov governs a filing. There is no refresh button in this build.</p>
         <label>Section or diagnostic code <input id="rules-query" type="text" value="${escapeAttr(state.rulesQuery)}"></label>
         <button id="rules-search">Look up</button>
@@ -1017,6 +1048,40 @@ function bindView(
       a.click();
       URL.revokeObjectURL(url);
     });
+  });
+  root.querySelector("#rated-yes")?.addEventListener("click", () => {
+    state.ratedAnswer = "yes";
+    render();
+  });
+  root.querySelector("#rated-no")?.addEventListener("click", () => {
+    state.ratedAnswer = "no";
+    state.ratedConditions = [];
+    state.increaseReport = "";
+    render();
+  });
+  root.querySelector("#rated-add")?.addEventListener("click", () => {
+    const name = (document.getElementById("rated-name") as HTMLInputElement | null)?.value.trim() ?? "";
+    const diagnosticCode = (document.getElementById("rated-code") as HTMLInputElement | null)?.value.trim() ?? "";
+    const percent = Number((document.getElementById("rated-percent") as HTMLInputElement | null)?.value ?? "");
+    const effectiveDate = (document.getElementById("rated-date") as HTMLInputElement | null)?.value ?? "";
+    const yearsRated = (document.getElementById("rated-years") as HTMLInputElement | null)?.value ?? "";
+    if (!name || !Number.isFinite(percent)) {
+      state.message = "Enter a condition name and the current percentage.";
+      render();
+      return;
+    }
+    state.ratedConditions = [...state.ratedConditions, { name, diagnosticCode, percent, effectiveDate, yearsRated }];
+    state.increaseReport = "";
+    render();
+  });
+  root.querySelector("#rated-review")?.addEventListener("click", () => {
+    state.increaseReport = reviewRatedConditions(
+      state.ratedConditions,
+      state.outputs.map((file) => ({ fileName: file.name, text: file.redactedText })),
+      new Date(),
+      state.rules?.issueDate ?? "",
+    );
+    render();
   });
   root.querySelector("#analyze")?.addEventListener("click", () => {
     void startAnalysis();
@@ -1245,7 +1310,7 @@ async function prepareChatBatches(): Promise<void> {
   const batches = await buildChatBatches(
     state.outputs.map((file) => ({ name: file.name, bytes: file.bytes, pageCount: file.pageCount })),
     state.files.map((file) => file.name),
-    state.context,
+    [state.context, ratedContext(state.ratedAnswer === "yes" ? state.ratedConditions : [])].filter(Boolean).join("\n\n"),
   );
   state.chatBatches = batches.map((batch) => ({ index: batch.index, prompt: batch.prompt, zip: zipChatBatch(batch) }));
   state.message = `${state.chatBatches.length} chat batch${state.chatBatches.length === 1 ? "" : "es"} ready.`;
@@ -1298,6 +1363,7 @@ async function startAnalysis(): Promise<void> {
       claimAnalysis: "",
       nextBatch: 0,
       context: state.context,
+      ratedContext: ratedContext(state.ratedAnswer === "yes" ? state.ratedConditions : []),
       batches: state.outputs.map((file) => ({ fileName: file.name, text: file.redactedText })),
     };
   } catch (error) {

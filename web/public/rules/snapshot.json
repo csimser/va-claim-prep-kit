@@ -1,7 +1,7 @@
 {
   "issueDate": "2026-08-27",
-  "source": "https://www.ecfr.gov/current/title-38/chapter-I/part-4",
-  "sectionCount": 104,
+  "source": "https://www.ecfr.gov/current/title-38/chapter-I/part-4 and https://www.ecfr.gov/current/title-38/chapter-I/part-3",
+  "sectionCount": 110,
   "sections": [
     {
       "id": "Appendix_A_to_Part_4",
@@ -522,6 +522,36 @@
       "id": "4.97",
       "file": "section-4.97.xml",
       "title": "\u00a7 4.97 Schedule of ratings\u2014respiratory system."
+    },
+    {
+      "id": "3.155",
+      "file": "section-3.155.xml",
+      "title": "\u00a7 3.155 How to file a claim."
+    },
+    {
+      "id": "3.343",
+      "file": "section-3.343.xml",
+      "title": "\u00a7 3.343 Continuance of total disability ratings."
+    },
+    {
+      "id": "3.344",
+      "file": "section-3.344.xml",
+      "title": "\u00a7 3.344 Stabilization of disability evaluations."
+    },
+    {
+      "id": "3.400",
+      "file": "section-3.400.xml",
+      "title": "\u00a7 3.400 General."
+    },
+    {
+      "id": "3.951",
+      "file": "section-3.951.xml",
+      "title": "\u00a7 3.951 Preservation of disability ratings."
+    },
+    {
+      "id": "3.957",
+      "file": "section-3.957.xml",
+      "title": "\u00a7 3.957 Service connection."
     }
   ]
 }

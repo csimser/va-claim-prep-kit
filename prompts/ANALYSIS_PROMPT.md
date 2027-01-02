@@ -107,6 +107,24 @@ Always append. Do not overwrite. I may need to resume across sessions.
 After each batch, state which batch is next and stop and wait for me to
 say "proceed."
 
+### Step 3b. Already rated conditions, if I entered any.
+
+If MY CONTEXT lists conditions that are already rated, do this before the unrated summary. Ask nothing further if the list is empty.
+
+For each rated condition:
+- Use the diagnostic code I entered, or say the code was not entered.
+- Compare the current Part 4 criteria for that code with recent documented evidence, preferring records from about the last 1 to 2 years. An increase is judged on current severity.
+- Give one label only: "Evidence supports a higher tier" and name the tier, "Evidence supports the current rating", or "Caution: recent evidence looks weaker than the current rating".
+- Cite the document and date for the finding.
+- State reduction-protection facts from 38 CFR 3.344, 3.951, and 3.957 when the years rated support those facts. Quote the bundled snapshot. Do not decide whether a reduction would happen.
+- State the effective-date rule in 38 CFR 3.400(o)(2), and that an intent to file under 38 CFR 3.155 can preserve the date.
+- Flag a new condition only when a record documents that it may be secondary to a rated condition, and say what nexus evidence is missing.
+- Flag TDIU only when the records document facts that point to unemployability, and cite 38 CFR 4.16.
+
+Filing for an increase can lead to a new examination, and VA can lower a rating. Do not tell me whether to file. This is research to bring to an accredited VSO, not a rating decision.
+
+Then continue.
+
 ### Step 4. Cross-reference the rating schedule.
 
 Once all batches are done, for every extracted condition, use my local
@@ -166,7 +184,7 @@ Rank / rate:                [e.g., E-8]
 Years of service:           [e.g., 20]
 Separation / retirement date: [e.g., 30 Nov 2026]
 Filing BDD?                 [yes / no / already separated]
-Already service-connected?  [list any existing conditions and percentages, or "none"]
+Already service-connected?  [list any existing conditions, diagnostic codes, percentages, and effective dates, or "none"]
 Deployments:                [where and when]
 Known exposures:            [e.g., burn pits Iraq 2007-2008, jet fuel, asbestos,
                              blast/acoustic trauma, contaminated water, none known]
