@@ -19,6 +19,13 @@ export const FILLER = [
   "Encounter 03/14/2026. Provider: staff physician, outpatient clinic 4.",
 ];
 
+export const EMAIL_FILLER = [
+  "Ask the front desk at the clinic.",
+  "The form version is 2.0 and stays current.",
+  "Write the word email on the cover sheet.",
+  "Meet at noon near the lab.",
+];
+
 export type CaseRow = [string, string, string, string];
 
 export function buildCases(): CaseRow[] {
@@ -153,6 +160,21 @@ export function buildCases(): CaseRow[] {
   add("Fuzzy", "SSN digit misread", "SSN: 123-45-6788", "123-45-6788");
   add("Fuzzy", "SSN S-for-5 misread", "SSN: 123-4S-6789", "123-4S-6789");
   add("Fuzzy", "EDIPI extra digit", "DOD ID: 98765432100", "98765432100");
+
+  const emails: Array<[string, string]> = [
+    ["firstlast", `${F_FIRST.toLowerCase()}${F_LAST.toLowerCase()}@example.com`],
+    ["first.last", `${F_FIRST.toLowerCase()}.${F_LAST.toLowerCase()}@example.com`],
+    ["flast", `${F_FIRST[0].toLowerCase()}${F_LAST.toLowerCase()}@example.com`],
+    ["first_last year", `${F_FIRST.toLowerCase()}_${F_LAST.toLowerCase()}2006@example.com`],
+    ["spaces around at and dots", `${F_FIRST.toLowerCase()} . ${F_LAST.toLowerCase()} @ example . com`],
+    ["at word", `${F_FIRST.toLowerCase()}.${F_LAST.toLowerCase()} (at) example.com`],
+    ["split after at sign", `${F_FIRST.toLowerCase()}.${F_LAST.toLowerCase()}@ example.com`],
+  ];
+  for (const [name, secret] of emails) add("Email", name, `Email ${secret} for records.`, secret);
+
+  add("Username", "initial plus last", `Portal login ${F_FIRST[0].toLowerCase()}${F_LAST.toLowerCase()} was reset.`, `${F_FIRST[0].toLowerCase()}${F_LAST.toLowerCase()}`);
+  add("Username", "first and last fused", `Username ${F_FIRST.toLowerCase()}${F_LAST.toLowerCase()} is active.`, `${F_FIRST.toLowerCase()}${F_LAST.toLowerCase()}`);
+  add("Username", "last name with year", `Account ${F_LAST.toLowerCase()}_2006 needs review.`, `${F_LAST.toLowerCase()}_2006`);
 
   return cases;
 }

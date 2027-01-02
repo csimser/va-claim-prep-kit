@@ -70,8 +70,8 @@ describe("text-layer PDF redaction", () => {
     );
     writeFileSync(redactedPath, result.bytes);
 
-    expect(result.pageCount).toBe(99);
-    expect(result.textPages).toBe(99);
+    expect(result.pageCount).toBe(buildCases().length);
+    expect(result.textPages).toBe(buildCases().length);
     expect(await outputHasTextLayer(pdfjs as never, result.bytes)).toBe(false);
 
     const cases = buildCases();

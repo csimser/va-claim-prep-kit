@@ -84,6 +84,13 @@ FILLER = [
     "Encounter 03/14/2026. Provider: staff physician, outpatient clinic 4.",
 ]
 
+EMAIL_FILLER = [
+    "Ask the front desk at the clinic.",
+    "The form version is 2.0 and stays current.",
+    "Write the word email on the cover sheet.",
+    "Meet at noon near the lab.",
+]
+
 
 # ---------------------------------------------------------------------------
 # Test cases: (group, description, line_of_text, sensitive_substring)
@@ -237,6 +244,29 @@ def build_cases():
     add("Fuzzy", "SSN S-for-5 misread", "SSN: 123-4S-6789", "123-4S-6789")
     add("Fuzzy", "EDIPI extra digit", "DOD ID: 98765432100", "98765432100")
 
+    emails = [
+        ("firstlast", f"{F_FIRST.lower()}{F_LAST.lower()}@example.com"),
+        ("first.last", f"{F_FIRST.lower()}.{F_LAST.lower()}@example.com"),
+        ("flast", f"{F_FIRST[0].lower()}{F_LAST.lower()}@example.com"),
+        ("first_last year", f"{F_FIRST.lower()}_{F_LAST.lower()}2006@example.com"),
+        ("spaces around at and dots",
+         f"{F_FIRST.lower()} . {F_LAST.lower()} @ example . com"),
+        ("at word", f"{F_FIRST.lower()}.{F_LAST.lower()} (at) example.com"),
+        ("split after at sign", f"{F_FIRST.lower()}.{F_LAST.lower()}@ example.com"),
+    ]
+    for name, secret in emails:
+        add("Email", name, f"Email {secret} for records.", secret)
+
+    add("Username", "initial plus last",
+        f"Portal login {F_FIRST[0].lower()}{F_LAST.lower()} was reset.",
+        f"{F_FIRST[0].lower()}{F_LAST.lower()}")
+    add("Username", "first and last fused",
+        f"Username {F_FIRST.lower()}{F_LAST.lower()} is active.",
+        f"{F_FIRST.lower()}{F_LAST.lower()}")
+    add("Username", "last name with year",
+        f"Account {F_LAST.lower()}_2006 needs review.",
+        f"{F_LAST.lower()}_2006")
+
     return C
 
 
@@ -376,7 +406,7 @@ def run_common_word_name_test():
 def run_filler_test(targets):
     """No filler line may produce any redaction at all."""
     bad = []
-    for line in FILLER:
+    for line in FILLER + EMAIL_FILLER:
         hits = redact.scan_words(tokenize(line), targets)
         if hits:
             boxed, _ = covered_text(line, hits)
@@ -575,7 +605,7 @@ def main():
                   f"{r['over']}")
 
         bad = run_filler_test(targets)
-        print(f"\n  Clinical filler false positives: {len(bad)}/{len(FILLER)} "
+        print(f"\n  Clinical filler false positives: {len(bad)}/{len(FILLER) + len(EMAIL_FILLER)} "
               f"line(s)")
         for line, labels, boxed in bad:
             print(f"    {line}")

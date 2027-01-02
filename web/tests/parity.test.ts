@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { buildTargets, scanWords, tokenize } from "../src/engine";
-import { FILLER, FIXTURE_IDENTITY, buildCases } from "../src/fixtures";
+import { EMAIL_FILLER, FILLER, FIXTURE_IDENTITY, buildCases } from "../src/fixtures";
 
 function boxed(line: string, targets: ReturnType<typeof buildTargets>): string[] {
   const words = tokenize(line);
@@ -49,8 +49,9 @@ describe("Python and TypeScript matcher parity", () => {
       const [group, desc, line] = tsCases[i];
       compare(mismatches, `[${group}] ${desc}`, line, boxed(line, targets), python.cases[i].boxed);
     }
-    for (let i = 0; i < FILLER.length; i++) {
-      compare(mismatches, "filler", FILLER[i], boxed(FILLER[i], targets), python.filler[i].boxed);
+    const fillerLines = [...FILLER, ...EMAIL_FILLER];
+    for (let i = 0; i < fillerLines.length; i++) {
+      compare(mismatches, "filler", fillerLines[i], boxed(fillerLines[i], targets), python.filler[i].boxed);
     }
 
     const grayModes: Array<["all" | "capitalized", string]> = [
