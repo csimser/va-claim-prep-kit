@@ -26,6 +26,7 @@ export function buildClaudeCodeZip(input: ExportInput): Uint8Array {
     "Records folder: redacted/",
     `Rating schedule snapshot date: ${input.rulesDate || "none"}`,
     "Do not use unredacted originals.",
+    "If MY CONTEXT lists already rated conditions, compare recent documented evidence with the Part 4 criteria and use only these labels: Evidence supports a higher tier; Evidence supports the current rating; Caution: recent evidence looks weaker than the current rating. Do not say whether to file.",
     "",
     "MY CONTEXT:",
     input.context || "(none provided)",

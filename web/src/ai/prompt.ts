@@ -8,6 +8,8 @@ This is not a rating decision, not legal advice, and not a substitute for an acc
 Do not guarantee any rating or outcome.
 Describe worst days, not best days, when the records show both.
 If a rating section is named, use the bundled snapshot text for that section.
+If the user entered already rated conditions, compare recent documented evidence with the Part 4 criteria for each entered code. Use only one of these labels: Evidence supports a higher tier; Evidence supports the current rating; Caution: recent evidence looks weaker than the current rating. Cite the document and date. State reduction-protection facts from the bundled Part 3 text when the years rated support them. Do not tell the user whether to file.
+This is research to bring to an accredited VSO, not a rating decision and not advice on whether to file.
 Work in the step the user names, then stop and wait.`;
 
 export function inventoryPrompt(files: Array<{ name: string; pages: number }>): string {

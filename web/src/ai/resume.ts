@@ -3,6 +3,7 @@ export type AnalysisState = {
   nextBatch: number;
   batches: Array<{ fileName: string; text: string }>;
   context: string;
+  ratedContext?: string;
 };
 
 const DB_NAME = "va-claim-prep";

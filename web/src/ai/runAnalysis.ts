@@ -29,7 +29,13 @@ export async function runNextBatch(
     apiKey,
     model,
     ANALYSIS_SYSTEM,
-    batchPrompt(state.nextBatch + 1, state.batches.length, batch.fileName, batch.text, state.context),
+    batchPrompt(
+      state.nextBatch + 1,
+      state.batches.length,
+      batch.fileName,
+      batch.text,
+      [state.context, state.ratedContext].filter(Boolean).join("\n\n"),
+    ),
   );
   const response = await client.create(request);
   const next: AnalysisState = {
