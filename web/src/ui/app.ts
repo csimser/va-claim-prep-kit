@@ -28,7 +28,7 @@ import {
   type RatedCondition,
 } from "../ai/increaseReview";
 import { continueExamPrep, startExamPrep } from "../ai/examPrep";
-import { buildClaudeCodeZip } from "../export/zipExport";
+import { buildClaudeCodeZip, buildRedactedZip } from "../export/zipExport";
 import { buildChatBatches, zipChatBatch } from "../export/chatExport";
 
 const embeddedPdfWorker = (globalThis as { __PDF_WORKER_SRC__?: string }).__PDF_WORKER_SRC__;
@@ -472,8 +472,8 @@ function applyRoute(): void {
 }
 
 function stepClass(id: typeof state.kitStep, unlocked: boolean): string {
-  if (id === "analysis" && !unlocked) return "locked";
-  if ((id === "review" || id === "download") && state.outputs.length === 0) return "locked";
+  if ((id === "analysis" || id === "download") && !unlocked) return "locked";
+  if (id === "review" && state.outputs.length === 0) return "locked";
   if (state.kitStep === id) return "current";
   if (id === "identifiers" && state.kitStep !== "identifiers") return "done";
   if (id === "redact" && state.outputs.length > 0) return "done";
@@ -513,12 +513,38 @@ function headerBar(): string {
   `;
 }
 
+let shownStep = "";
+
+function defaultStatus(unlocked: boolean): string {
+  if (state.kitStep === "identifiers") return "Enter the identifiers to remove. They stay on this computer.";
+  if (state.kitStep === "redact") {
+    return state.outputs.length
+      ? "Redaction finished. Open every page and mark it checked."
+      : "Choose the record PDFs and select Redact.";
+  }
+  if (state.kitStep === "review") return "Redaction finished. Open every page and mark it checked.";
+  if (state.kitStep === "download") {
+    return unlocked
+      ? "All pages checked. Download your redacted files."
+      : "Download opens after every page is checked.";
+  }
+  return unlocked
+    ? "Every page is marked checked."
+    : "Analysis stays locked until every output page is marked checked.";
+}
+
 function render(): void {
   const scrollY = window.scrollY;
   captureForm();
   applyRoute();
   const pages = flatPages();
   const unlocked = analysisUnlocked(allPages(), state.checked);
+  if (state.view === "kit" && shownStep !== state.kitStep && !state.busy) {
+    state.message = defaultStatus(unlocked);
+    shownStep = state.kitStep;
+  } else if (state.view === "kit" && !state.message) {
+    state.message = defaultStatus(unlocked);
+  }
   const current = pages[state.current];
   const root = $(`
     ${headerBar()}
@@ -745,7 +771,7 @@ function kitView(
         return `<li class="${kind}"><a href="#/kit/${id}">${stepMark(kind, index)}<span>${label}</span></a></li>`;
       }).join("")}
     </ol>
-    <p id="status" class="${state.message ? "status" : ""}">${escapeAttr(state.message)}</p>
+    <p id="status" class="status">${escapeAttr(state.message || defaultStatus(unlocked))}</p>
     ${state.kitStep === "identifiers" ? `
       <section>
         <h1>Identifiers to redact</h1>
@@ -829,11 +855,20 @@ function kitView(
     ${state.kitStep === "download" ? `
       <section>
         <h1>Download</h1>
-        ${state.outputs.length ? `
-          <p>Download the redacted PDF for the page you last reviewed.</p>
-          <button class="primary" id="download">Download this redacted PDF</button>
+        ${!unlocked ? `
+          <p>Download opens after every page is checked.</p>
+        ` : `
+          <button class="primary" id="download-all">Download all redacted PDFs</button>
+          <ul class="file-downloads">
+            ${state.outputs.map((file) => `
+              <li>
+                <span>${escapeAttr(file.name)}</span>
+                <button class="download-one" data-id="${escapeAttr(file.id)}">Download</button>
+              </li>
+            `).join("")}
+          </ul>
           ${claudeCodeZipHtml(true)}
-        ` : "<p>No redacted pages yet.</p>"}
+        `}
       </section>
     ` : ""}
     ${state.kitStep === "analysis" ? `
@@ -923,11 +958,13 @@ function kitView(
       </section>
       <section>
         <h2>Exam prep</h2>
-        <p>Exam prep needs a completed claim analysis. Describe your worst days, not your best days.</p>
-        <button id="exam-start" ${state.analysis?.claimAnalysis ? "" : "disabled"}>Start exam prep</button>
-        <label>Your answer <textarea id="exam-answer">${escapeAttr(state.examAnswer)}</textarea></label>
-        <button id="exam-continue" ${state.examPrep ? "" : "disabled"}>Send answer</button>
-        <pre id="exam-result">${escapeAttr(state.examPrep)}</pre>
+        ${state.analysis?.claimAnalysis ? `
+          <p>Describe your worst days, not your best days.</p>
+          <button id="exam-start">Start exam prep</button>
+          <label>Your answer <textarea id="exam-answer">${escapeAttr(state.examAnswer)}</textarea></label>
+          <button id="exam-continue" ${state.examPrep ? "" : "disabled"}>Send answer</button>
+          <pre id="exam-result">${escapeAttr(state.examPrep)}</pre>
+        ` : `<p id="exam-locked">Exam prep opens after your claim analysis is done.</p>`}
       </section>
       <section>
         <h2>Rating schedule</h2>
@@ -1012,6 +1049,29 @@ function bindView(
     });
   });
 
+  root.querySelector("#download-all")?.addEventListener("click", () => {
+    if (!analysisUnlocked(allPages(), state.checked)) return;
+    const zip = buildRedactedZip(
+      state.outputs.map((file) => ({ name: file.name, bytes: file.bytes })),
+      state.files.map((file) => file.name),
+    );
+    const copy = new Uint8Array(zip.byteLength);
+    copy.set(zip);
+    const blob = new Blob([copy.buffer], { type: "application/zip" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "redacted-records.zip";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+  root.querySelectorAll(".download-one").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (!analysisUnlocked(allPages(), state.checked)) return;
+      const file = state.outputs.find((item) => item.id === (button as HTMLElement).dataset.id);
+      if (file) download(file);
+    });
+  });
   root.querySelector("#export-zip")?.addEventListener("click", () => {
     captureAnalysisForm();
     const zip = buildClaudeCodeZip({
@@ -1162,7 +1222,6 @@ function bindView(
       state.current = Math.min(pages.length - 1, state.current + 1);
       render();
     });
-    root.querySelector("#download")?.addEventListener("click", () => download(current.file));
     bindPageDrawing(root);
     root.querySelector("#add-box")?.addEventListener("click", () => {
       if (state.draftBox) void addManualBox(state.draftBox);

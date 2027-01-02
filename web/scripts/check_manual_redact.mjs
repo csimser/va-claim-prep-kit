@@ -145,7 +145,7 @@ try {
   await page.goto("http://127.0.0.1:4194/#/kit/review", { waitUntil: "networkidle0" });
   await page.click("#checked");
   await page.goto("http://127.0.0.1:4194/#/kit/download", { waitUntil: "networkidle0" });
-  await page.click("#download");
+  await page.click(".download-one");
   await new Promise((resolve) => setTimeout(resolve, 1000));
   const downloaded = join(outDir, "fixture_manual_box_redacted.pdf");
   const text = ocrPdf(downloaded);
@@ -171,13 +171,17 @@ try {
   await page.click("#next");
   await page.click("#checked");
   await page.goto("http://127.0.0.1:4194/#/kit/download", { waitUntil: "networkidle0" });
-  await page.click("#download");
+  await page.$$eval(".download-one", (buttons) => {
+    const match = buttons.find((button) => button.parentElement?.textContent?.includes("fixture_everywhere_b_redacted.pdf"));
+    match?.click();
+  });
   await new Promise((resolve) => setTimeout(resolve, 1000));
   const second = ocrPdf(join(outDir, "fixture_everywhere_b_redacted.pdf"));
-  await page.goto("http://127.0.0.1:4194/#/kit/review", { waitUntil: "networkidle0" });
-  await page.click("#prev");
   await page.goto("http://127.0.0.1:4194/#/kit/download", { waitUntil: "networkidle0" });
-  await page.click("#download");
+  await page.$$eval(".download-one", (buttons) => {
+    const match = buttons.find((button) => button.parentElement?.textContent?.includes("fixture_everywhere_a_redacted.pdf"));
+    match?.click();
+  });
   await new Promise((resolve) => setTimeout(resolve, 1000));
   const first = ocrPdf(join(outDir, "fixture_everywhere_a_redacted.pdf"));
   if (first.toLowerCase().includes(TERM.toLowerCase()) || second.toLowerCase().includes(TERM.toLowerCase())) {

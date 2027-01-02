@@ -58,6 +58,24 @@ export function buildClaudeCodeZip(input: ExportInput): Uint8Array {
   return zipSync(files);
 }
 
+export function buildRedactedZip(
+  files: Array<{ name: string; bytes: Uint8Array }>,
+  originalNames: string[],
+): Uint8Array {
+  if (files.length === 0) throw new Error("no redacted files to download");
+  const packed: Record<string, Uint8Array> = {};
+  for (const file of files) {
+    if (!file.name.toLowerCase().endsWith(".pdf") || !file.name.includes("redacted")) {
+      throw new Error("download accepts redacted PDF files only");
+    }
+    if (originalNames.includes(file.name)) {
+      throw new Error("download refused an original file name");
+    }
+    packed[file.name] = file.bytes;
+  }
+  return zipSync(packed);
+}
+
 export function zipEntryNames(bytes: Uint8Array): string[] {
   // Local file names are stored in the zip central directory as plain text.
   const text = new TextDecoder().decode(bytes);
