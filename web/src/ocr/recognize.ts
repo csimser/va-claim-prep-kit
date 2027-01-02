@@ -6,6 +6,7 @@ export const OCR_MIN_CONF = 30;
 
 export type OcrEngine = {
   recognize: (canvas: HTMLCanvasElement, psm: string) => Promise<Word[]>;
+  readText: (canvas: HTMLCanvasElement, psm: string) => Promise<string>;
   terminate: () => Promise<void>;
 };
 
@@ -59,6 +60,14 @@ export async function createOcrEngine(assetBase: string | OcrAssets = "/tesserac
         }
       }
       return words;
+    },
+    async readText(canvas, psm) {
+      await worker.setParameters({
+        tessedit_pageseg_mode: psm as never,
+        user_defined_dpi: String(OCR_DPI),
+      });
+      const result = await worker.recognize(canvas, {}, { text: true });
+      return result.data.text ?? "";
     },
     async terminate() {
       await worker.terminate();

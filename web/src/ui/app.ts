@@ -2,7 +2,7 @@ import * as pdfjs from "pdfjs-dist";
 import { buildTargets, type IdentifierInput } from "../engine";
 import { COMMON_WORD_NAMES } from "../engine/constants";
 import { norm } from "../engine/normalize";
-import { createOcrEngine, type OcrEngine } from "../ocr/recognize";
+import { createOcrEngine, OCR_DPI, type OcrEngine } from "../ocr/recognize";
 import { createBrowserCanvas } from "../pdf/browserCanvas";
 import { loadPdf, rebuildRedactedPdf, redactPdfToImages, type ManualBox, type PagePlan } from "../pdf/redactPdf";
 import { analysisUnlocked, pageKey, type PageRef } from "../verify/state";
@@ -212,25 +212,25 @@ async function runRedaction(): Promise<void> {
           if (status) status.textContent = state.message;
         },
       );
-      const source = await loadPdf(pdfjs as never, data);
-      const pageTexts: string[] = [];
-      for (let i = 1; i <= source.numPages; i++) {
-        const page = await source.getPage(i);
-        const content = await page.getTextContent();
-        pageTexts.push(content.items.map((item) => ("str" in item ? item.str : "")).join(" "));
+      if (!ocr) {
+        const embedded = (globalThis as { __OCR_ASSETS__?: Parameters<typeof createOcrEngine>[0] }).__OCR_ASSETS__;
+        ocr = await createOcrEngine(embedded ?? "/tesseract");
       }
-      if (source.destroy) await source.destroy();
-      outputs.push({
+      const output: OutputFile = {
         id: `${file.name}-${outputs.length}`,
         name: file.name.replace(/\.pdf$/i, "") + "_redacted.pdf",
         bytes: result.bytes,
         pageCount: result.pageCount,
         pageImages: await renderOutputPages(result.bytes),
-        redactedText: redactPlainText(pageTexts.join("\n"), input, state.extraTerms),
+        redactedText: "",
         source: data,
         pages: result.pages,
         manual: Array.from({ length: result.pageCount }, () => []),
-      });
+      };
+      state.message = `Reading the redacted pages of ${file.name}.`;
+      render();
+      await refreshAnalysisText(output, ocr);
+      outputs.push(output);
     }
     state.outputs = outputs;
     state.checked = new Set();
@@ -260,7 +260,29 @@ async function burnOutput(file: OutputFile): Promise<void> {
     file.manual,
     createBrowserCanvas,
   );
-  file.pageImages = await renderOutputPages(file.bytes);
+    file.pageImages = await renderOutputPages(file.bytes);
+}
+
+async function textFromRedactedPdf(bytes: Uint8Array, ocr: OcrEngine): Promise<string> {
+  const doc = await loadPdf(pdfjs as never, bytes);
+  const parts: string[] = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const page = await doc.getPage(i);
+    const viewport = page.getViewport({ scale: OCR_DPI / 72 });
+    const canvas = createBrowserCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport, canvas: canvas.canvas }).promise;
+    parts.push(await ocr.readText(canvas.canvas as HTMLCanvasElement, "3"));
+  }
+  if (doc.destroy) await doc.destroy();
+  return parts.join("\n");
+}
+
+async function refreshAnalysisText(file: OutputFile, ocr: OcrEngine): Promise<void> {
+  const text = await textFromRedactedPdf(file.bytes, ocr);
+  file.redactedText = redactPlainText(text, state.identifiers, state.extraTerms);
 }
 
 async function addManualBox(box: ManualBox): Promise<void> {
@@ -274,6 +296,13 @@ async function addManualBox(box: ManualBox): Promise<void> {
   render();
   try {
     await burnOutput(current.file);
+    const embedded = (globalThis as { __OCR_ASSETS__?: Parameters<typeof createOcrEngine>[0] }).__OCR_ASSETS__;
+    const ocr = await createOcrEngine(embedded ?? "/tesseract");
+    try {
+      await refreshAnalysisText(current.file, ocr);
+    } finally {
+      await ocr.terminate();
+    }
     state.message = "Black box added. Check this page again.";
   } catch (error) {
     state.message = error instanceof Error ? error.message : String(error);
@@ -292,6 +321,13 @@ async function removeManualBox(index: number): Promise<void> {
   render();
   try {
     await burnOutput(current.file);
+    const embedded = (globalThis as { __OCR_ASSETS__?: Parameters<typeof createOcrEngine>[0] }).__OCR_ASSETS__;
+    const ocr = await createOcrEngine(embedded ?? "/tesseract");
+    try {
+      await refreshAnalysisText(current.file, ocr);
+    } finally {
+      await ocr.terminate();
+    }
     state.message = "Black box removed. Check this page again.";
   } catch (error) {
     state.message = error instanceof Error ? error.message : String(error);
@@ -340,15 +376,11 @@ async function redactEverywhere(): Promise<void> {
         ? output.manual
         : Array.from({ length: result.pageCount }, () => []);
       await burnOutput(output);
-      const source = await loadPdf(pdfjs as never, data);
-      const pageTexts: string[] = [];
-      for (let p = 1; p <= source.numPages; p++) {
-        const page = await source.getPage(p);
-        const content = await page.getTextContent();
-        pageTexts.push(content.items.map((item) => ("str" in item ? item.str : "")).join(" "));
+      if (!ocr) {
+        const embedded = (globalThis as { __OCR_ASSETS__?: Parameters<typeof createOcrEngine>[0] }).__OCR_ASSETS__;
+        ocr = await createOcrEngine(embedded ?? "/tesseract");
       }
-      if (source.destroy) await source.destroy();
-      output.redactedText = redactPlainText(pageTexts.join("\n"), state.identifiers, state.extraTerms);
+      await refreshAnalysisText(output, ocr);
       for (let p = 0; p < output.pageCount; p++) state.checked.delete(pageKey(output.id, p));
     }
     state.message = "That term was redacted everywhere. Check the changed pages again.";
@@ -432,7 +464,7 @@ function render(): void {
     <section>
       <h2>Check every page</h2>
       ${current ? `
-        <p>${current.file.name}, page ${current.pageIndex + 1} of ${current.file.pageCount}</p>
+        <p>${escapeAttr(current.file.name)}, page ${current.pageIndex + 1} of ${current.file.pageCount}</p>
         <div class="page-view">
           <div class="page-stage" id="page-stage" tabindex="0" style="width:${Math.round(state.zoom * 100)}%">
             <img alt="Redacted page" draggable="false" src="${current.file.pageImages[current.pageIndex]}">

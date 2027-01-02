@@ -39,7 +39,11 @@ window.runOcrFixture = async (url: string) => {
   const status = document.getElementById("status");
   try {
     if (status) status.textContent = "loading";
-    const response = await fetch(url);
+    const parsed = new URL(url, window.location.href);
+    if (parsed.origin !== window.location.origin || !parsed.pathname.startsWith("/fixtures/")) {
+      throw new Error("fixture path required");
+    }
+    const response = await fetch(parsed.pathname);
     const data = new Uint8Array(await response.arrayBuffer());
     const ocr = await createOcrEngine("/tesseract");
     if (status) status.textContent = "ocr";

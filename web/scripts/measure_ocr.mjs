@@ -51,7 +51,7 @@ const vite = spawn("npx", ["vite", "--host", "127.0.0.1", "--port", "4177"], {
 });
 
 try {
-  await waitForServer("http://127.0.0.1:4177/ocr-harness.html");
+  await waitForServer("http://127.0.0.1:4177/scripts/ocr-harness.html");
   const browser = await puppeteer.launch({
     executablePath: "/usr/bin/google-chrome",
     headless: true,
@@ -61,7 +61,7 @@ try {
   const page = await browser.newPage();
   page.setDefaultTimeout(0);
   page.on("console", (msg) => console.log("chrome:", msg.text()));
-  await page.goto("http://127.0.0.1:4177/ocr-harness.html", { waitUntil: "networkidle0" });
+  await page.goto("http://127.0.0.1:4177/scripts/ocr-harness.html", { waitUntil: "networkidle0" });
   const result = await page.evaluate(async () => window.runOcrFixture("/fixtures/fixture_scan.pdf"));
   await browser.close();
   if (!result.ok) throw new Error(result.error || "OCR harness failed");
