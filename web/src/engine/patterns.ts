@@ -45,3 +45,6 @@ export function buildGenericPatterns(): GenericPattern[] {
 }
 
 export const GENERIC_PATTERNS = buildGenericPatterns();
+
+export const EMAIL_PATTERN =
+  /[A-Za-z0-9]+(?:\s*[._%+\-]\s*[A-Za-z0-9]+)*\s*(?:@|\(\s*at\s*\)|\[\s*at\s*\])\s*[A-Za-z0-9]+(?:\s*[.\-]\s*[A-Za-z0-9]+)+/gi;

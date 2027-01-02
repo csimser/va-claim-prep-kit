@@ -448,6 +448,13 @@ def _build_generic_patterns():
 
 GENERIC_PATTERNS = _build_generic_patterns()
 
+EMAIL_PATTERN = re.compile(
+    r"[A-Za-z0-9]+(?:\s*[._%+\-]\s*[A-Za-z0-9]+)*\s*"
+    r"(?:@|\(\s*at\s*\)|\[\s*at\s*\])\s*"
+    r"[A-Za-z0-9]+(?:\s*[.\-]\s*[A-Za-z0-9]+)+",
+    re.I,
+)
+
 
 def configure_generic_patterns():
     """Rebuild the generic pattern list after changing a toggle."""
@@ -657,6 +664,7 @@ class Targets:
         self._confusable = []       # [(confusable_key, label)] alpha targets
         self._digit_ids = []        # [(digit_string, label)] for containment
         self._case_keys = {}        # case-SENSITIVE key -> label
+        self._name_parts = []       # substring rules for names inside longer tokens
         self.categories = []        # human-readable list of what we searched
 
     # -- construction -------------------------------------------------
@@ -741,6 +749,30 @@ class Targets:
     def lookup_case(self, ckey):
         return self._case_keys.get(ckey)
 
+    def add_name_substring(self, part, label, mode, common):
+        raw = part.strip()
+        key = norm(raw)
+        if len(key) < 4:
+            return
+        self._name_parts.append((key, raw, label, mode, common))
+
+    def substring_lookup(self, raw):
+        key = norm(raw)
+        ckey = norm_cs(raw)
+        if not key:
+            return None
+        for part_key, part_raw, label, mode, common in self._name_parts:
+            if len(key) <= len(part_key) or part_key not in key:
+                continue
+            if common and not _identifier_like(raw, key, self._name_parts, part_key):
+                continue
+            if mode == "capitalized":
+                titled = part_raw[:1].upper() + part_raw[1:].lower()
+                if norm_cs(titled) not in ckey and norm_cs(part_raw.upper()) not in ckey:
+                    continue
+            return label + "-inside"
+        return None
+
     def digit_lookup(self, digits):
         """Label if the digits of this token/window CONTAIN a full entered
         identifier. Containment, not equality -- that is the whole point."""
@@ -803,6 +835,14 @@ def add_fmp_forms(t, digits, label):
     t.add_key_pattern(re.compile(d + r"\d{2}"), label + "+fmp")   # FMP trailing
 
 
+def _identifier_like(raw, key, parts, self_key):
+    if re.search(r"[@\d_]", raw):
+        return True
+    if re.search(r"[A-Za-z0-9][.\-][A-Za-z0-9]", raw):
+        return True
+    return any(part_key != self_key and part_key in key for part_key, *_ in parts)
+
+
 def add_name_part(t, part, label, reader):
     """Register one name part, stopping to ask when it is risky.
 
@@ -842,11 +882,19 @@ def add_name_part(t, part, label, reader):
         if ans == "c":
             t.add_case_sensitive(part[:1].upper() + part[1:], label)
             t.add_case_sensitive(part.upper(), label)
+            t.add_name_substring(part, label, "capitalized", True)
             print(f"       matching {part!r} only where capitalized.")
             return True
         print("       matching every occurrence.")
+        added = t.add(part, label, min_chars=MIN_NAME_CHARS)
+        if added:
+            t.add_name_substring(part, label, "all", True)
+        return added
 
-    return t.add(part, label, min_chars=MIN_NAME_CHARS)
+    added = t.add(part, label, min_chars=MIN_NAME_CHARS)
+    if added:
+        t.add_name_substring(part, label, "all", False)
+    return added
 
 
 def name_variants(first, middle, last):
@@ -969,6 +1017,8 @@ def scan_words(words, targets):
                 label = targets.digit_lookup(digits_of(joined_raw))
             if label is None:
                 label = match_generic(window, joined_raw)
+            if label is None and size == 1:
+                label = targets.substring_lookup(window[0][4])
 
             if label:
                 if is_composite_label(label):
@@ -989,7 +1039,37 @@ def scan_words(words, targets):
         text = " ".join(w[4] for w in window)
         for w in window:
             hits.append(((w[0], w[1], w[2], w[3]), label, text))
+    hits.extend(_email_hits(words))
+    return _dedupe_hits(hits)
+
+
+def _email_hits(words):
+    joined = ""
+    spans = []
+    for word in words:
+        if joined:
+            joined += " "
+        start = len(joined)
+        joined += word[4]
+        spans.append((start, len(joined), word))
+    hits = []
+    for match in EMAIL_PATTERN.finditer(joined):
+        for start, end, word in spans:
+            if start < match.end() and end > match.start():
+                hits.append(((word[0], word[1], word[2], word[3]), "email", match.group(0)))
     return hits
+
+
+def _dedupe_hits(hits):
+    seen = set()
+    out = []
+    for hit in hits:
+        key = (hit[0], hit[1])
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(hit)
+    return out
 
 
 # ---------------------------------------------------------------------------

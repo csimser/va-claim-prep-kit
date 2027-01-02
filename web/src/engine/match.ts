@@ -4,7 +4,7 @@ import {
   MAX_WINDOW,
 } from "./constants";
 import { digitsOf, norm, normCs } from "./normalize";
-import { GENERIC_PATTERNS } from "./patterns";
+import { EMAIL_PATTERN, GENERIC_PATTERNS } from "./patterns";
 import { Targets } from "./targets";
 
 export type Word = [number, number, number, number, string];
@@ -56,6 +56,7 @@ export function scanWords(words: Word[], targets: Targets): Hit[] {
       if (label === null) label = targets.lookupCase(normCs(joinedRaw));
       if (label === null) label = targets.digitLookup(digitsOf(joinedRaw));
       if (label === null) label = matchGeneric(window, joinedRaw);
+      if (label === null && size === 1) label = targets.substringLookup(window[0][4]);
 
       if (label) {
         if (isCompositeLabel(label)) compBest = [size, label];
@@ -80,7 +81,43 @@ export function scanWords(words: Word[], targets: Targets): Hit[] {
       hits.push([[w[0], w[1], w[2], w[3]], label, text]);
     }
   }
+  hits.push(...emailHits(words));
+  return dedupeHits(hits);
+}
+
+function emailHits(words: Word[]): Hit[] {
+  let joined = "";
+  const spans: Array<[number, number, Word]> = [];
+  for (const word of words) {
+    if (joined) joined += " ";
+    const start = joined.length;
+    joined += word[4];
+    spans.push([start, joined.length, word]);
+  }
+  const hits: Hit[] = [];
+  EMAIL_PATTERN.lastIndex = 0;
+  for (const match of joined.matchAll(EMAIL_PATTERN)) {
+    const start = match.index ?? 0;
+    const end = start + match[0].length;
+    for (const [wordStart, wordEnd, word] of spans) {
+      if (wordStart < end && wordEnd > start) {
+        hits.push([[word[0], word[1], word[2], word[3]], "email", match[0]]);
+      }
+    }
+  }
   return hits;
+}
+
+function dedupeHits(hits: Hit[]): Hit[] {
+  const seen = new Set<string>();
+  const out: Hit[] = [];
+  for (const hit of hits) {
+    const key = `${hit[0].join(",")}|${hit[1]}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(hit);
+  }
+  return out;
 }
 
 export function tokenize(line: string): Word[] {

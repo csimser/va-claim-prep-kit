@@ -82,6 +82,10 @@ FILLER = [
     "Range of motion: flexion 60 degrees, extension 15 degrees, no crepitus.",
     "Follow up in 6 weeks. Return precautions discussed and understood.",
     "Encounter 03/14/2026. Provider: staff physician, outpatient clinic 4.",
+    "Ask the front desk at the clinic.",
+    "The form version is 2.0 and stays current.",
+    "Write the word email on the cover sheet.",
+    "Meet at noon near the lab.",
 ]
 
 
@@ -236,6 +240,29 @@ def build_cases():
     add("Fuzzy", "SSN digit misread", "SSN: 123-45-6788", "123-45-6788")
     add("Fuzzy", "SSN S-for-5 misread", "SSN: 123-4S-6789", "123-4S-6789")
     add("Fuzzy", "EDIPI extra digit", "DOD ID: 98765432100", "98765432100")
+
+    emails = [
+        ("firstlast", f"{F_FIRST.lower()}{F_LAST.lower()}@example.com"),
+        ("first.last", f"{F_FIRST.lower()}.{F_LAST.lower()}@example.com"),
+        ("flast", f"{F_FIRST[0].lower()}{F_LAST.lower()}@example.com"),
+        ("first_last year", f"{F_FIRST.lower()}_{F_LAST.lower()}2006@example.com"),
+        ("spaces around at and dots",
+         f"{F_FIRST.lower()} . {F_LAST.lower()} @ example . com"),
+        ("at word", f"{F_FIRST.lower()}.{F_LAST.lower()} (at) example.com"),
+        ("split after at sign", f"{F_FIRST.lower()}.{F_LAST.lower()}@ example.com"),
+    ]
+    for name, secret in emails:
+        add("Email", name, f"Email {secret} for records.", secret)
+
+    add("Username", "initial plus last",
+        f"Portal login {F_FIRST[0].lower()}{F_LAST.lower()} was reset.",
+        f"{F_FIRST[0].lower()}{F_LAST.lower()}")
+    add("Username", "first and last fused",
+        f"Username {F_FIRST.lower()}{F_LAST.lower()} is active.",
+        f"{F_FIRST.lower()}{F_LAST.lower()}")
+    add("Username", "last name with year",
+        f"Account {F_LAST.lower()}_2006 needs review.",
+        f"{F_LAST.lower()}_2006")
 
     return C
 

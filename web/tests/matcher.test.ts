@@ -24,8 +24,8 @@ describe("matcher fixture suite", () => {
   const cases = buildCases();
   const targets = buildTargets(FIXTURE_IDENTITY);
 
-  it("has 99 synthetic cases", () => {
-    expect(cases).toHaveLength(99);
+  it("has 109 synthetic cases", () => {
+    expect(cases).toHaveLength(109);
   });
 
   it("catches every fixture secret", () => {

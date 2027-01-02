@@ -1,8 +1,20 @@
 import type { IdentifierInput } from "../engine/buildTargets";
 import { digitsOf } from "../engine/normalize";
+import { EMAIL_PATTERN } from "../engine/patterns";
 
-export function redactPlainText(text: string, identifiers: IdentifierInput): string {
+export function redactPlainText(
+  text: string,
+  identifiers: IdentifierInput,
+  extraTerms: string[] = [],
+): string {
   let out = text;
+  EMAIL_PATTERN.lastIndex = 0;
+  out = out.replace(EMAIL_PATTERN, "[REDACTED]");
+  for (const term of extraTerms) {
+    if (term.trim().length < 3) continue;
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp(escaped, "gi"), "[REDACTED]");
+  }
   const values = [
     identifiers.last,
     identifiers.first,

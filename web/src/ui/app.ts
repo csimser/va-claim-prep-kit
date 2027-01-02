@@ -4,7 +4,7 @@ import { COMMON_WORD_NAMES } from "../engine/constants";
 import { norm } from "../engine/normalize";
 import { createOcrEngine, type OcrEngine } from "../ocr/recognize";
 import { createBrowserCanvas } from "../pdf/browserCanvas";
-import { loadPdf, redactPdfToImages } from "../pdf/redactPdf";
+import { loadPdf, rebuildRedactedPdf, redactPdfToImages, type ManualBox, type PagePlan } from "../pdf/redactPdf";
 import { analysisUnlocked, pageKey, type PageRef } from "../verify/state";
 import { loadSnapshot, searchSnapshot, type RuleSnapshot } from "../rules/snapshot";
 import { createBrowserClient } from "../ai/client";
@@ -35,6 +35,9 @@ type OutputFile = {
   pageCount: number;
   pageImages: string[];
   redactedText: string;
+  source: Uint8Array;
+  pages: PagePlan[];
+  manual: ManualBox[][];
 };
 
 const state = {
@@ -61,6 +64,8 @@ const state = {
   estimateText: "",
   examPrep: "",
   examAnswer: "",
+  extraTerms: [] as string[],
+  draftBox: null as ManualBox | null,
   identifiers: {
     last: "",
     first: "",
@@ -170,7 +175,7 @@ async function runRedaction(): Promise<void> {
       render();
       return;
     }
-    const targets = buildTargets({ ...input, commonWordMode: state.commonWordMode });
+    const targets = targetsFor(input);
     const outputs: OutputFile[] = [];
     let totalPages = 0;
     for (const file of state.files) totalPages += await countPages(file);
@@ -221,7 +226,10 @@ async function runRedaction(): Promise<void> {
         bytes: result.bytes,
         pageCount: result.pageCount,
         pageImages: await renderOutputPages(result.bytes),
-        redactedText: redactPlainText(pageTexts.join("\n"), input),
+        redactedText: redactPlainText(pageTexts.join("\n"), input, state.extraTerms),
+        source: data,
+        pages: result.pages,
+        manual: Array.from({ length: result.pageCount }, () => []),
       });
     }
     state.outputs = outputs;
@@ -229,6 +237,121 @@ async function runRedaction(): Promise<void> {
     state.current = 0;
     refreshEstimate();
     state.message = "Redaction finished. Open every page and mark it checked.";
+  } catch (error) {
+    state.message = error instanceof Error ? error.message : String(error);
+  } finally {
+    if (ocr) await ocr.terminate();
+    state.busy = false;
+    render();
+  }
+}
+
+function targetsFor(input: IdentifierInput) {
+  const targets = buildTargets({ ...input, commonWordMode: state.commonWordMode });
+  for (const term of state.extraTerms) targets.add(term, "extra-name");
+  return targets;
+}
+
+async function burnOutput(file: OutputFile): Promise<void> {
+  file.bytes = await rebuildRedactedPdf(
+    pdfjs as never,
+    file.source,
+    file.pages,
+    file.manual,
+    createBrowserCanvas,
+  );
+  file.pageImages = await renderOutputPages(file.bytes);
+}
+
+async function addManualBox(box: ManualBox): Promise<void> {
+  const current = flatPages()[state.current];
+  if (!current) return;
+  current.file.manual[current.pageIndex].push(box);
+  state.draftBox = null;
+  state.checked.delete(pageKey(current.file.id, current.pageIndex));
+  state.busy = true;
+  state.message = "Adding the black box.";
+  render();
+  try {
+    await burnOutput(current.file);
+    state.message = "Black box added. Check this page again.";
+  } catch (error) {
+    state.message = error instanceof Error ? error.message : String(error);
+  } finally {
+    state.busy = false;
+    render();
+  }
+}
+
+async function removeManualBox(index: number): Promise<void> {
+  const current = flatPages()[state.current];
+  if (!current) return;
+  current.file.manual[current.pageIndex].splice(index, 1);
+  state.checked.delete(pageKey(current.file.id, current.pageIndex));
+  state.busy = true;
+  render();
+  try {
+    await burnOutput(current.file);
+    state.message = "Black box removed. Check this page again.";
+  } catch (error) {
+    state.message = error instanceof Error ? error.message : String(error);
+  } finally {
+    state.busy = false;
+    render();
+  }
+}
+
+async function redactEverywhere(): Promise<void> {
+  const input = document.getElementById("extra-term") as HTMLInputElement | null;
+  const term = input?.value.trim() ?? "";
+  if (term.length < 3) {
+    state.message = "Type at least 3 characters to redact everywhere.";
+    render();
+    return;
+  }
+  if (!state.extraTerms.includes(term)) state.extraTerms.push(term);
+  state.busy = true;
+  state.message = "Redacting that term in every file.";
+  render();
+  let ocr: OcrEngine | null = null;
+  try {
+    const targets = targetsFor(state.identifiers);
+    for (let i = 0; i < state.outputs.length; i++) {
+      const file = state.files[i];
+      const output = state.outputs[i];
+      const data = new Uint8Array(await file.arrayBuffer());
+      let needsOcr = false;
+      const probe = await loadPdf(pdfjs as never, data);
+      for (let p = 1; p <= probe.numPages; p++) {
+        const page = await probe.getPage(p);
+        const content = await page.getTextContent();
+        const text = content.items.map((item) => ("str" in item ? item.str : "")).join("");
+        if (text.length < 100) needsOcr = true;
+      }
+      if (probe.destroy) await probe.destroy();
+      if (needsOcr && !ocr) {
+        const embedded = (globalThis as { __OCR_ASSETS__?: Parameters<typeof createOcrEngine>[0] }).__OCR_ASSETS__;
+        ocr = await createOcrEngine(embedded ?? "/tesseract");
+      }
+      const result = await redactPdfToImages(pdfjs as never, data, targets, createBrowserCanvas, ocr ?? undefined);
+      output.source = data;
+      output.pages = result.pages;
+      output.manual = output.manual.length === result.pageCount
+        ? output.manual
+        : Array.from({ length: result.pageCount }, () => []);
+      await burnOutput(output);
+      const source = await loadPdf(pdfjs as never, data);
+      const pageTexts: string[] = [];
+      for (let p = 1; p <= source.numPages; p++) {
+        const page = await source.getPage(p);
+        const content = await page.getTextContent();
+        pageTexts.push(content.items.map((item) => ("str" in item ? item.str : "")).join(" "));
+      }
+      if (source.destroy) await source.destroy();
+      output.redactedText = redactPlainText(pageTexts.join("\n"), state.identifiers, state.extraTerms);
+      for (let p = 0; p < output.pageCount; p++) state.checked.delete(pageKey(output.id, p));
+    }
+    state.message = "That term was redacted everywhere. Check the changed pages again.";
   } catch (error) {
     state.message = error instanceof Error ? error.message : String(error);
   } finally {
@@ -310,7 +433,19 @@ function render(): void {
       <h2>Check every page</h2>
       ${current ? `
         <p>${current.file.name}, page ${current.pageIndex + 1} of ${current.file.pageCount}</p>
-        <div class="page-view"><img alt="Redacted page" src="${current.file.pageImages[current.pageIndex]}" style="width:${Math.round(state.zoom * 100)}%"></div>
+        <div class="page-view">
+          <div class="page-stage" id="page-stage" tabindex="0" style="width:${Math.round(state.zoom * 100)}%">
+            <img alt="Redacted page" draggable="false" src="${current.file.pageImages[current.pageIndex]}">
+            ${current.file.manual[current.pageIndex].map((box) => `<span class="manual-box" style="left:${box.x * 100}%;top:${box.y * 100}%;width:${box.w * 100}%;height:${box.h * 100}%"></span>`).join("")}
+            ${state.draftBox ? `<span class="manual-box draft" style="left:${state.draftBox.x * 100}%;top:${state.draftBox.y * 100}%;width:${state.draftBox.w * 100}%;height:${state.draftBox.h * 100}%"></span>` : ""}
+          </div>
+        </div>
+        <p class="muted">Drag on the page to cover a miss, or focus the page and use the arrow keys. Shift plus arrows resizes the box. Enter adds it. Escape clears the draft.</p>
+        <button id="add-box" ${state.draftBox ? "" : "disabled"}>Add black box</button>
+        <button id="undo-box" ${current.file.manual[current.pageIndex].length ? "" : "disabled"}>Undo last box</button>
+        ${current.file.manual[current.pageIndex].length ? `<ul class="box-list">${current.file.manual[current.pageIndex].map((_, index) => `<li>Box ${index + 1} <button class="remove-box" data-index="${index}">Remove</button></li>`).join("")}</ul>` : "<p>No manual boxes on this page.</p>"}
+        <label>Missed term <input id="extra-term" type="text"></label>
+        <button id="redact-everywhere">Redact this everywhere</button>
         <button id="zoom-out">Zoom out</button>
         <button id="zoom-in">Zoom in</button>
         <label><input type="checkbox" id="checked" ${state.checked.has(pageKey(current.file.id, current.pageIndex)) ? "checked" : ""}> I checked this page</label>
@@ -473,8 +608,98 @@ function render(): void {
       render();
     });
     root.querySelector("#download")?.addEventListener("click", () => download(current.file));
+    bindPageDrawing(root);
+    root.querySelector("#add-box")?.addEventListener("click", () => {
+      if (state.draftBox) void addManualBox(state.draftBox);
+    });
+    root.querySelector("#undo-box")?.addEventListener("click", () => {
+      const boxes = current.file.manual[current.pageIndex];
+      if (boxes.length) void removeManualBox(boxes.length - 1);
+    });
+    root.querySelectorAll(".remove-box").forEach((button) => {
+      button.addEventListener("click", () => {
+        const index = Number((button as HTMLElement).dataset.index);
+        void removeManualBox(index);
+      });
+    });
+    root.querySelector("#redact-everywhere")?.addEventListener("click", () => {
+      void redactEverywhere();
+    });
   }
   window.scrollTo(0, scrollY);
+}
+
+function bindPageDrawing(root: HTMLElement): void {
+  const stage = root.querySelector("#page-stage") as HTMLElement | null;
+  if (!stage) return;
+  const point = (event: PointerEvent) => {
+    const rect = stage.getBoundingClientRect();
+    return {
+      x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)),
+      y: Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)),
+    };
+  };
+  let start: { x: number; y: number } | null = null;
+  stage.addEventListener("pointerdown", (event) => {
+    start = point(event);
+    state.draftBox = { x: start.x, y: start.y, w: 0, h: 0 };
+    try {
+      stage.setPointerCapture(event.pointerId);
+    } catch {
+      // Drawing still works if the browser will not capture the pointer.
+    }
+  });
+  stage.addEventListener("pointermove", (event) => {
+    if (!start) return;
+    const now = point(event);
+    state.draftBox = {
+      x: Math.min(start.x, now.x),
+      y: Math.min(start.y, now.y),
+      w: Math.abs(now.x - start.x),
+      h: Math.abs(now.y - start.y),
+    };
+    const draft = stage.querySelector(".draft") as HTMLElement | null;
+    if (draft && state.draftBox) {
+      draft.style.left = `${state.draftBox.x * 100}%`;
+      draft.style.top = `${state.draftBox.y * 100}%`;
+      draft.style.width = `${state.draftBox.w * 100}%`;
+      draft.style.height = `${state.draftBox.h * 100}%`;
+    }
+  });
+  stage.addEventListener("pointerup", () => {
+    start = null;
+    if (state.draftBox && state.draftBox.w > 0.01 && state.draftBox.h > 0.01) {
+      void addManualBox(state.draftBox);
+    }
+  });
+  stage.addEventListener("keydown", (event) => {
+    const step = 0.02;
+    if (!state.draftBox) state.draftBox = { x: 0.1, y: 0.1, w: 0.2, h: 0.06 };
+    const box = state.draftBox;
+    if (event.key === "Escape") {
+      state.draftBox = null;
+      render();
+      return;
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void addManualBox(box);
+      return;
+    }
+    const resize = event.shiftKey;
+    if (event.key === "ArrowLeft") box[resize ? "w" : "x"] += resize ? -step : -step;
+    else if (event.key === "ArrowRight") box[resize ? "w" : "x"] += step;
+    else if (event.key === "ArrowUp") box[resize ? "h" : "y"] += resize ? -step : -step;
+    else if (event.key === "ArrowDown") box[resize ? "h" : "y"] += step;
+    else return;
+    event.preventDefault();
+    box.x = Math.min(0.98, Math.max(0, box.x));
+    box.y = Math.min(0.98, Math.max(0, box.y));
+    box.w = Math.min(1 - box.x, Math.max(0.02, box.w));
+    box.h = Math.min(1 - box.y, Math.max(0.02, box.h));
+    render();
+    (document.getElementById("page-stage") as HTMLElement | null)?.focus();
+  });
 }
 
 async function runRulesLookup(): Promise<void> {

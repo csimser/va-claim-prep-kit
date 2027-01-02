@@ -122,6 +122,9 @@ export function buildTargets(input: IdentifierInput): Targets {
   ] as Array<[string, string, string]>) {
     if (!part) continue;
     if (addNamePart(t, part, label, mode)) {
+      const common = COMMON_WORD_NAMES.has(norm(part));
+      const subMode = common && mode === "capitalized" ? "capitalized" : "all";
+      t.addNameSubstring(part, label, subMode, common);
       t.addCategory(`${cat} (standalone, whole word, every occurrence)`);
     }
   }

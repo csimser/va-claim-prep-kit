@@ -17,6 +17,13 @@ export class Targets {
   digitIds: Array<[string, string]> = [];
   caseKeys = new Map<string, string>();
   categories: string[] = [];
+  nameParts: Array<{
+    key: string;
+    raw: string;
+    label: string;
+    mode: "all" | "capitalized";
+    common: boolean;
+  }> = [];
 
   add(raw: string, label: string, minChars: number | null = null): boolean {
     if (!raw) return false;
@@ -54,6 +61,36 @@ export class Targets {
 
   addKeyPattern(regex: RegExp, label: string): void {
     this.patterns.push([regex, label]);
+  }
+
+  addNameSubstring(
+    part: string,
+    label: string,
+    mode: "all" | "capitalized",
+    common: boolean,
+  ): void {
+    const raw = part.trim();
+    const key = norm(raw);
+    if (key.length < 4) return;
+    this.nameParts.push({ key, raw, label, mode, common });
+  }
+
+  substringLookup(raw: string): string | null {
+    const key = norm(raw);
+    const ckey = normCs(raw);
+    if (!key) return null;
+    for (const part of this.nameParts) {
+      if (key.length <= part.key.length || !key.includes(part.key)) continue;
+      if (part.common && !identifierLike(raw, key, this.nameParts, part.key)) continue;
+      if (part.mode === "capitalized") {
+        const titled = part.raw.slice(0, 1).toUpperCase() + part.raw.slice(1).toLowerCase();
+        if (!ckey.includes(normCs(titled)) && !ckey.includes(normCs(part.raw.toUpperCase()))) {
+          continue;
+        }
+      }
+      return `${part.label}-inside`;
+    }
+    return null;
   }
 
   addCategory(name: string): void {
@@ -113,6 +150,17 @@ export class Targets {
   get size(): number {
     return this.keys.size;
   }
+}
+
+function identifierLike(
+  raw: string,
+  key: string,
+  parts: Targets["nameParts"],
+  selfKey: string,
+): boolean {
+  if (/[@\d_]/.test(raw)) return true;
+  if (/[A-Za-z0-9][.\-][A-Za-z0-9]/.test(raw)) return true;
+  return parts.some((part) => part.key !== selfKey && key.includes(part.key));
 }
 
 export function addFmpForms(t: Targets, digits: string, label: string): void {

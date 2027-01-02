@@ -35,12 +35,20 @@ export type PdfPage = {
   }) => { promise: Promise<void> };
 };
 
+export type ManualBox = { x: number; y: number; w: number; h: number };
+
+export type PagePlan = {
+  hits: Hit[];
+  ocr: boolean;
+};
+
 export type RedactResult = {
   bytes: Uint8Array;
   pageCount: number;
   hits: number;
   textPages: number;
   emptyTextPages: number;
+  pages: PagePlan[];
 };
 
 function viewportRect(
@@ -145,6 +153,7 @@ export async function redactPdfToImages(
   let hits = 0;
   let textPages = 0;
   let emptyTextPages = 0;
+  const pages: PagePlan[] = [];
 
   for (let i = 1; i <= src.numPages; i++) {
     onProgress?.(i, src.numPages);
@@ -164,6 +173,7 @@ export async function redactPdfToImages(
       pageHits = scanWords(extracted.words, targets);
     }
     hits += pageHits.length;
+    pages.push({ hits: pageHits, ocr: ocrHits });
 
     const viewport = page.getViewport({ scale });
     const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
@@ -203,7 +213,64 @@ export async function redactPdfToImages(
     hits,
     textPages,
     emptyTextPages,
+    pages,
   };
+}
+
+export async function rebuildRedactedPdf(
+  pdfjs: PdfJsModule,
+  data: Uint8Array,
+  pages: PagePlan[],
+  manual: ManualBox[][],
+  createCanvas: CanvasFactory,
+): Promise<Uint8Array> {
+  const src = await loadPdf(pdfjs, data);
+  const out = await PDFDocument.create();
+  const scale = FLATTEN_DPI / 72;
+
+  for (let i = 1; i <= src.numPages; i++) {
+    const page = await src.getPage(i);
+    const plan = pages[i - 1] ?? { hits: [], ocr: false };
+    const viewport = page.getViewport({ scale });
+    const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport, canvas: canvas.canvas }).promise;
+
+    ctx.fillStyle = "#000000";
+    for (const [box] of plan.hits) {
+      const rect = plan.ocr
+        ? scalePixelBox(box, OCR_DPI, FLATTEN_DPI)
+        : viewportRect(page, scale, box);
+      const [x0, y0, x1, y1] = rect;
+      ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+    }
+    for (const box of manual[i - 1] ?? []) {
+      ctx.fillRect(
+        box.x * canvas.width,
+        box.y * canvas.height,
+        Math.max(1, box.w * canvas.width),
+        Math.max(1, box.h * canvas.height),
+      );
+    }
+
+    const jpeg = await canvas.toJpeg(FLATTEN_JPEG_QUALITY);
+    const image = await out.embedJpg(jpeg);
+    const pdfPage = out.addPage([
+      page.getViewport({ scale: 1 }).width,
+      page.getViewport({ scale: 1 }).height,
+    ]);
+    pdfPage.drawImage(image, {
+      x: 0,
+      y: 0,
+      width: pdfPage.getWidth(),
+      height: pdfPage.getHeight(),
+    });
+  }
+
+  if (src.destroy) await src.destroy();
+  return copyBytes(await out.save());
 }
 
 export async function outputHasTextLayer(
