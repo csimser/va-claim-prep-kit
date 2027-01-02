@@ -157,6 +157,8 @@ p { margin: 0 0 16px; }
 }
 .hero-side .secondary-links { display: flex; flex-direction: column; gap: 8px; }
 .hero-side .secondary-links a { margin-right: 0; }
+.claude-code-zip { margin-top: 16px; }
+.claude-code-zip h2 { margin-top: 0; }
 
 .how {
   display: grid;

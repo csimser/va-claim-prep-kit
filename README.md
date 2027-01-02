@@ -123,7 +123,12 @@ If you use analysis in the browser, you need your own AI provider key
 choose to store it. Only redacted text is sent to the AI provider you
 choose. The original PDFs are not uploaded by the page.
 
-You can also download a Claude Code zip of the redacted files.
+You can also download a Claude Code zip if you already use Claude Code.
+Claude Code is Anthropic's tool that can read files on your computer.
+It can run the same analysis with a Pro, Max, or Ultra subscription
+instead of API credits. The zip holds the redacted PDFs, the prompts,
+and step-by-step instructions. If you do not know what Claude Code is,
+skip it. The chat upload and the in-page analysis do the same job.
 
 ### Step 2. Python alternative, set up once
 

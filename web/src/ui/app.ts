@@ -677,6 +677,20 @@ function modelHtml(): string {
   `;
 }
 
+function claudeCodeZipHtml(enabled: boolean): string {
+  return `
+    <div class="claude-code-zip" id="claude-code-zip">
+      <h2>For Claude Code users</h2>
+      <p>Claude Code is Anthropic's tool that can read files on your computer.</p>
+      <p>It runs the same analysis using your Claude subscription (Pro, Max, or Ultra) instead of API credits, and it handles large record sets in batches you can pause and resume.</p>
+      <p>The zip contains your redacted PDFs (no originals), the filled-in prompts, and step-by-step instructions.</p>
+      <p>If you do not know what Claude Code is, skip this. The other options do the same job.</p>
+      <p>Use this zip only if you run Claude Code on this computer. Chat upload is the option for the ChatGPT or Claude chat you already use.</p>
+      <button id="export-zip" ${enabled ? "" : "disabled"}>Download Claude Code zip</button>
+    </div>
+  `;
+}
+
 function helpView(): string {
   return `
     <section class="help-guide" id="helper-guide">
@@ -816,10 +830,9 @@ function kitView(
       <section>
         <h1>Download</h1>
         ${state.outputs.length ? `
-          <p>Download the redacted PDF for the page you last reviewed, or download the Claude Code zip.</p>
+          <p>Download the redacted PDF for the page you last reviewed.</p>
           <button class="primary" id="download">Download this redacted PDF</button>
-          <button id="export-zip">Download Claude Code zip</button>
-          <p class="muted">The zip contains redacted PDFs and notes only. Original files are not included.</p>
+          ${claudeCodeZipHtml(true)}
         ` : "<p>No redacted pages yet.</p>"}
       </section>
     ` : ""}
@@ -884,7 +897,7 @@ function kitView(
       </section>
       <section>
         <h2>Use the ChatGPT or Claude you already pay for</h2>
-        <p>No API key is needed. Download redacted batches, upload them in the chat you already use, and paste the prompt for that batch.</p>
+        <p>Upload the redacted batches in the ChatGPT or Claude chat you already use. No API key is needed.</p>
         <p class="muted">Claude chat allows 20 files, and it reads pictures in a PDF only through page 100. ChatGPT paid plans allow 20 files in one message. Batches stay inside those limits. Checked January 2, 2027.</p>
         <button id="export-chat" ${unlocked ? "" : "disabled"}>Prepare chat batches</button>
         ${state.chatBatches.map((batch) => `
@@ -894,6 +907,9 @@ function kitView(
             <pre>${escapeAttr(batch.prompt)}</pre>
           </div>
         `).join("")}
+      </section>
+      <section>
+        ${claudeCodeZipHtml(unlocked)}
       </section>
       <section>
         <h2>Need help filing?</h2>
