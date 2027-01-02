@@ -482,6 +482,39 @@ button:disabled {
 
 .confirm input { width: 20px; height: 20px; }
 
+.increase-review { margin: 16px 0; }
+.review-card {
+  border: 2px solid #334155;
+  padding: 16px;
+  margin: 0 0 16px;
+  background: #ffffff;
+}
+.review-card header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: start;
+}
+.review-card h3 { margin: 0; }
+.review-badge {
+  margin: 0;
+  padding: 4px 8px;
+  border: 2px solid #0b2545;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.review-rows { margin: 12px 0; }
+.review-rows div {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid #c5d0dc;
+}
+.review-rows dt { font-weight: 700; }
+.review-rows dd { margin: 0; }
+.review-card details { margin-top: 12px; }
+
 .rated-form {
   display: grid;
   gap: 8px;
@@ -556,8 +589,13 @@ label:has(> input[type="checkbox"]) {
   .crisis-bar,
   .site-footer,
   .text-size,
-  #print-guide { display: none; }
+  #print-guide,
+  #print-review,
+  #download-review { display: none; }
   .help-guide { border: 0; }
+  .review-card { break-inside: avoid; }
+  .review-card details > *:not(summary) { display: block; }
+  .review-rows div { grid-template-columns: 160px 1fr; }
 }
 
 @media (max-width: 1100px) {

@@ -118,9 +118,10 @@ Drop the record PDFs on the page, type `I UNDERSTAND`, enter the
 identifiers to remove, and redact. Open every output page and mark it
 checked. Analysis stays locked until every page is checked.
 
-If you use analysis in the browser, you need an Anthropic API key. The
-key stays in memory unless you choose to store it. Only redacted text is
-sent to Anthropic. The original PDFs are not uploaded by the page.
+If you use analysis in the browser, you need your own AI provider key
+(Anthropic, OpenAI, or OpenRouter). The key stays in memory unless you
+choose to store it. Only redacted text is sent to the AI provider you
+choose. The original PDFs are not uploaded by the page.
 
 You can also download a Claude Code zip of the redacted files.
 
