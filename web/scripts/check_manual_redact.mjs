@@ -79,10 +79,14 @@ async function waitFor(url) {
 }
 
 async function fillIdentity(page) {
+  await page.click("#start");
+  await page.waitForSelector("#understand");
   await page.$eval("#understand", (el) => {
     el.value = "I UNDERSTAND";
     el.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  await page.click("#continue");
+  await page.waitForSelector("#last");
   const values = {
     last: "Testerman",
     first: "Quinlan",
@@ -118,6 +122,7 @@ try {
 
   await page.goto("http://127.0.0.1:4194/", { waitUntil: "networkidle0" });
   await fillIdentity(page);
+  await page.goto("http://127.0.0.1:4194/#/kit/redact", { waitUntil: "networkidle0" });
   await (await page.$("#picker")).uploadFile(boxPdf);
   await page.waitForFunction(() => document.body.innerText.includes("1 file selected"));
   await page.click("#redact");
@@ -134,9 +139,12 @@ try {
   await page.waitForFunction(() => document.body.innerText.includes("Black box added"));
   const checked = await page.$eval("#checked", (el) => el.checked);
   if (checked) throw new Error("page stayed checked after a new box");
+  await page.goto("http://127.0.0.1:4194/#/kit/analysis", { waitUntil: "networkidle0" });
   const analyzeDisabled = await page.$eval("#analyze", (el) => el.disabled);
   if (!analyzeDisabled) throw new Error("analysis unlocked before the page was checked again");
+  await page.goto("http://127.0.0.1:4194/#/kit/review", { waitUntil: "networkidle0" });
   await page.click("#checked");
+  await page.goto("http://127.0.0.1:4194/#/kit/download", { waitUntil: "networkidle0" });
   await page.click("#download");
   await new Promise((resolve) => setTimeout(resolve, 1000));
   const downloaded = join(outDir, "fixture_manual_box_redacted.pdf");
@@ -147,6 +155,7 @@ try {
 
   await page.goto("http://127.0.0.1:4194/", { waitUntil: "networkidle0" });
   await fillIdentity(page);
+  await page.goto("http://127.0.0.1:4194/#/kit/redact", { waitUntil: "networkidle0" });
   await (await page.$("#picker")).uploadFile(fileA, fileB);
   await page.waitForFunction(() => document.body.innerText.includes("2 files selected"));
   await page.click("#redact");
@@ -161,10 +170,13 @@ try {
   await page.click("#checked");
   await page.click("#next");
   await page.click("#checked");
+  await page.goto("http://127.0.0.1:4194/#/kit/download", { waitUntil: "networkidle0" });
   await page.click("#download");
   await new Promise((resolve) => setTimeout(resolve, 1000));
   const second = ocrPdf(join(outDir, "fixture_everywhere_b_redacted.pdf"));
+  await page.goto("http://127.0.0.1:4194/#/kit/review", { waitUntil: "networkidle0" });
   await page.click("#prev");
+  await page.goto("http://127.0.0.1:4194/#/kit/download", { waitUntil: "networkidle0" });
   await page.click("#download");
   await new Promise((resolve) => setTimeout(resolve, 1000));
   const first = ocrPdf(join(outDir, "fixture_everywhere_a_redacted.pdf"));

@@ -56,14 +56,18 @@ try {
   });
   const page = await browser.newPage();
   await page.goto("http://127.0.0.1:4178/", { waitUntil: "networkidle0" });
-
-  const lockedBefore = await page.$eval("#analyze", (el) => el.disabled);
-  if (!lockedBefore) throw new Error("analysis was unlocked before any pages were checked");
-
+  await page.click("#start");
+  await page.waitForSelector("#understand");
   await page.$eval("#understand", (el) => {
     el.value = "I UNDERSTAND";
     el.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  await page.click("#continue");
+  await page.waitForSelector("#last");
+  await page.goto("http://127.0.0.1:4178/#/kit/analysis", { waitUntil: "networkidle0" });
+  const lockedBefore = await page.$eval("#analyze", (el) => el.disabled);
+  if (!lockedBefore) throw new Error("analysis was unlocked before any pages were checked");
+  await page.goto("http://127.0.0.1:4178/#/kit/identifiers", { waitUntil: "networkidle0" });
   const values = {
     last: "Testerman",
     first: "Quinlan",
@@ -81,6 +85,7 @@ try {
       el.value = v;
     }, value);
   }
+  await page.goto("http://127.0.0.1:4178/#/kit/redact", { waitUntil: "networkidle0" });
   const input = await page.$("#picker");
   await input.uploadFile(fixturePath);
   await page.waitForFunction(() => document.body.innerText.includes("1 file selected"));
@@ -90,15 +95,20 @@ try {
     { timeout: 120000 },
   );
 
+  await page.goto("http://127.0.0.1:4178/#/kit/analysis", { waitUntil: "networkidle0" });
   const lockedAfterRedact = await page.$eval("#analyze", (el) => el.disabled);
   if (!lockedAfterRedact) throw new Error("analysis unlocked before pages were checked");
 
+  await page.goto("http://127.0.0.1:4178/#/kit/review", { waitUntil: "networkidle0" });
   await page.click("#checked");
+  await page.goto("http://127.0.0.1:4178/#/kit/analysis", { waitUntil: "networkidle0" });
   const lockedAfterOne = await page.$eval("#analyze", (el) => el.disabled);
   if (!lockedAfterOne) throw new Error("analysis unlocked after only one page was checked");
 
+  await page.goto("http://127.0.0.1:4178/#/kit/review", { waitUntil: "networkidle0" });
   await page.click("#next");
   await page.click("#checked");
+  await page.goto("http://127.0.0.1:4178/#/kit/analysis", { waitUntil: "networkidle0" });
   const unlocked = await page.$eval("#analyze", (el) => !el.disabled);
   if (!unlocked) throw new Error("analysis stayed locked after every page was checked");
 

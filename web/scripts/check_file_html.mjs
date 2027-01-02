@@ -41,7 +41,7 @@ page.on("console", (msg) => {
 });
 await page.goto(pathToFileURL(html).href, { waitUntil: "load" });
 try {
-  await page.waitForSelector("#understand", { timeout: 15000 });
+  await page.waitForSelector("#start", { timeout: 15000 });
 } catch (error) {
   console.log("FILE_HTML_BLOCKED", errors.join(" | ") || String(error));
   console.log("FILE_HTML_SIZE", statSync(html).size);
@@ -49,10 +49,14 @@ try {
   process.exit(2);
 }
 
+await page.click("#start");
+await page.waitForSelector("#understand");
 await page.$eval("#understand", (el) => {
   el.value = "I UNDERSTAND";
   el.dispatchEvent(new Event("input", { bubbles: true }));
 });
+await page.click("#continue");
+await page.waitForSelector("#last");
 const values = {
   last: "Testerman",
   first: "Quinlan",
@@ -70,6 +74,8 @@ for (const [id, value] of Object.entries(values)) {
     el.value = v;
   }, value);
 }
+await page.evaluate(() => { location.hash = "#/kit/redact"; });
+await page.waitForSelector("#picker");
 const input = await page.$("#picker");
 await input.uploadFile(fixture);
 await page.waitForFunction(() => document.body.innerText.includes("1 file selected"));

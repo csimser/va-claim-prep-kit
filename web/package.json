@@ -12,7 +12,8 @@
     "offline-pwa": "node scripts/check_offline_pwa.mjs",
     "single-html": "node scripts/build_single_html.mjs",
     "file-html": "node scripts/check_file_html.mjs",
-    "manual-ui": "node scripts/check_manual_redact.mjs"
+    "manual-ui": "node scripts/check_manual_redact.mjs",
+    "entry": "node scripts/check_entry.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
