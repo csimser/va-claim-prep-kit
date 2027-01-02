@@ -82,6 +82,9 @@ FILLER = [
     "Range of motion: flexion 60 degrees, extension 15 degrees, no crepitus.",
     "Follow up in 6 weeks. Return precautions discussed and understood.",
     "Encounter 03/14/2026. Provider: staff physician, outpatient clinic 4.",
+]
+
+EMAIL_FILLER = [
     "Ask the front desk at the clinic.",
     "The form version is 2.0 and stays current.",
     "Write the word email on the cover sheet.",
@@ -403,7 +406,7 @@ def run_common_word_name_test():
 def run_filler_test(targets):
     """No filler line may produce any redaction at all."""
     bad = []
-    for line in FILLER:
+    for line in FILLER + EMAIL_FILLER:
         hits = redact.scan_words(tokenize(line), targets)
         if hits:
             boxed, _ = covered_text(line, hits)
@@ -602,7 +605,7 @@ def main():
                   f"{r['over']}")
 
         bad = run_filler_test(targets)
-        print(f"\n  Clinical filler false positives: {len(bad)}/{len(FILLER)} "
+        print(f"\n  Clinical filler false positives: {len(bad)}/{len(FILLER) + len(EMAIL_FILLER)} "
               f"line(s)")
         for line, labels, boxed in bad:
             print(f"    {line}")

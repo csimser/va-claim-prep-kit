@@ -17,6 +17,9 @@ export const FILLER = [
   "Range of motion: flexion 60 degrees, extension 15 degrees, no crepitus.",
   "Follow up in 6 weeks. Return precautions discussed and understood.",
   "Encounter 03/14/2026. Provider: staff physician, outpatient clinic 4.",
+];
+
+export const EMAIL_FILLER = [
   "Ask the front desk at the clinic.",
   "The form version is 2.0 and stays current.",
   "Write the word email on the cover sheet.",

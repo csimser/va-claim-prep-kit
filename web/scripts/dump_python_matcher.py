@@ -49,7 +49,7 @@ def main():
         })
 
     filler = []
-    for line in tr.FILLER:
+    for line in tr.FILLER + tr.EMAIL_FILLER:
         filler.append({"line": line, "boxed": boxed_for(line, targets)})
 
     surname = [

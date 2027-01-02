@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildTargets, norm, scanWords, tokenize } from "../src/engine";
 import {
+  EMAIL_FILLER,
   FILLER,
   FIXTURE_IDENTITY,
   buildCases,
@@ -44,7 +45,7 @@ describe("matcher fixture suite", () => {
 
   it("does not redact clinical filler lines", () => {
     const bad: string[] = [];
-    for (const line of FILLER) {
+    for (const line of [...FILLER, ...EMAIL_FILLER]) {
       const hits = scanWords(tokenize(line), targets);
       if (hits.length) bad.push(line);
     }
