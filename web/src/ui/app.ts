@@ -447,15 +447,26 @@ function stepClass(id: typeof state.kitStep, unlocked: boolean): string {
   if (id === "analysis" && !unlocked) return "locked";
   if ((id === "review" || id === "download") && state.outputs.length === 0) return "locked";
   if (state.kitStep === id) return "current";
-  const order = ["identifiers", "redact", "review", "download", "analysis"];
-  return order.indexOf(id) < order.indexOf(state.kitStep) ? "done" : "";
+  if (id === "identifiers" && state.kitStep !== "identifiers") return "done";
+  if (id === "redact" && state.outputs.length > 0) return "done";
+  if (id === "review" && unlocked) return "done";
+  return "";
+}
+
+function stepMark(kind: string, index: number): string {
+  if (kind === "done") {
+    return `<span class="step-mark" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></span><span class="sr-only">Done. </span>`;
+  }
+  if (kind === "locked") {
+    return `<span class="step-mark" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16"><rect x="3.5" y="7" width="9" height="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></span><span class="sr-only">Locked. </span>`;
+  }
+  return `<span class="step-mark">${index + 1}</span>`;
 }
 
 function footerBar(): string {
   return `
     <footer class="site-footer">
       <p>Not affiliated with VA. Not legal advice. Not medical advice.</p>
-      <p><strong>Veterans Crisis Line: 988, then press 1.</strong></p>
     </footer>
   `;
 }
@@ -491,22 +502,40 @@ function render(): void {
 function landingView(): string {
   return `
     <section class="landing">
-      <h1>VA Claim Prep Kit</h1>
-      <p>This kit redacts personal identifiers from VA claim records in the browser, lets you check every page, and can optionally prepare a claim analysis and C&P exam notes with your own Anthropic key.</p>
-      <p>I built this after going through the claim process myself. I'm sharing it so the next person has an easier start.</p>
+      <div class="hero">
+        <h1>Redact claim records on this computer</h1>
+        <p>This kit removes personal identifiers from VA claim PDFs, lets you check every page, and can prepare a claim analysis and C&amp;P exam notes with your own Anthropic key.</p>
+        <p>I built this after going through the claim process myself. I'm sharing it so the next person has an easier start.</p>
+        <p class="hero-actions">
+          <a class="button primary" id="start" href="#/disclaimer">Start</a>
+        </p>
+        <p class="secondary-links">
+          <a href="https://github.com/csimser/va-claim-prep-kit/releases/latest">Download the offline file</a>
+          <a href="https://github.com/csimser/va-claim-prep-kit">Source on GitHub</a>
+        </p>
+      </div>
       <h2>How it works</h2>
       <ol class="how">
-        <li><strong>Redact.</strong> Remove identifiers from the record PDFs on this computer.</li>
-        <li><strong>Review every page.</strong> Open each output page and mark it checked.</li>
-        <li><strong>Analyze, optional.</strong> Use your own Anthropic key if you want a claim analysis.</li>
+        <li>
+          <span class="how-num">1</span>
+          <strong>Redact</strong>
+          <span>Remove identifiers from the record PDFs on this computer.</span>
+        </li>
+        <li>
+          <span class="how-num">2</span>
+          <strong>Review every page</strong>
+          <span>Open each output page and mark it checked.</span>
+        </li>
+        <li>
+          <span class="how-num">3</span>
+          <strong>Analyze, optional</strong>
+          <span>Use your own Anthropic key if you want a claim analysis.</span>
+        </li>
       </ol>
-      <h2>Privacy</h2>
-      <p>The files stay on this computer. They are not uploaded by this page. If you choose analysis, only redacted text is sent to Anthropic.</p>
-      <p><a class="button primary" id="start" href="#/disclaimer">Start</a></p>
-      <p class="secondary-links">
-        <a href="https://github.com/csimser/va-claim-prep-kit/releases/latest">Download the offline file</a>
-        <a href="https://github.com/csimser/va-claim-prep-kit">Source on GitHub</a>
-      </p>
+      <div class="privacy">
+        <h2>Privacy</h2>
+        <p>The files stay on this computer. They are not uploaded by this page. If you choose analysis, only redacted text is sent to Anthropic.</p>
+      </div>
     </section>
   `;
 }
@@ -519,7 +548,6 @@ function disclaimerView(): string {
       <p class="warning">Open every output page before you share or upload a file.</p>
       <p>If you later run analysis, only redacted text is sent to Anthropic. The original PDFs are not uploaded by this page.</p>
       <p>This kit is not legal advice and not medical advice. It is not affiliated with the Department of Veterans Affairs.</p>
-      <p><strong>Veterans Crisis Line: 988, then press 1.</strong></p>
       <label>Type I UNDERSTAND to continue <input id="understand" type="text" value="${escapeAttr(state.understandText)}" autocomplete="off"></label>
       <p><button class="primary" id="continue" ${state.understood ? "" : "disabled"}>Continue</button></p>
       <p><a href="#/">Back</a></p>
@@ -541,7 +569,10 @@ function kitView(
   ];
   return `
     <ol class="steps">
-      ${steps.map(([id, label], index) => `<li class="${stepClass(id, unlocked)}"><a href="#/kit/${id}">${index + 1}. ${label}</a></li>`).join("")}
+      ${steps.map(([id, label], index) => {
+        const kind = stepClass(id, unlocked);
+        return `<li class="${kind}"><a href="#/kit/${id}">${stepMark(kind, index)}<span>${label}</span></a></li>`;
+      }).join("")}
     </ol>
     <p id="status" class="${state.message ? "status" : ""}">${escapeAttr(state.message)}</p>
     ${state.kitStep === "identifiers" ? `
@@ -589,21 +620,20 @@ function kitView(
                 const checked = state.checked.has(pageKey(page.file.id, page.pageIndex));
                 const changed = page.file.manual[page.pageIndex].length > 0 && !checked;
                 const label = checked ? "Checked" : changed ? "Changed" : "Unchecked";
-                return `<li class="${index === state.current ? "current" : ""} ${checked ? "checked" : "unchecked"}"><button class="quiet page-pick" data-index="${index}">${escapeAttr(page.file.name)}, page ${page.pageIndex + 1}. ${label}</button></li>`;
+                const chip = checked ? "checked" : changed ? "changed" : "unchecked";
+                return `<li class="${index === state.current ? "current" : ""} ${chip}"><button class="page-pick" data-index="${index}"><span class="page-name"><span>${escapeAttr(page.file.name)}</span><span>Page ${page.pageIndex + 1}</span></span><span class="chip ${chip}">${label}</span></button></li>`;
               }).join("")}
             </ol>
-            <div>
-              <p>${escapeAttr(current.file.name)}, page ${current.pageIndex + 1} of ${current.file.pageCount}</p>
-              <label class="confirm"><input type="checkbox" id="checked" ${state.checked.has(pageKey(current.file.id, current.pageIndex)) ? "checked" : ""}> I checked this page</label>
+            <div class="review-main">
+              <p class="page-meta">${escapeAttr(current.file.name)}, page ${current.pageIndex + 1} of ${current.file.pageCount}</p>
               <div class="toolbar">
                 <button id="add-box" ${state.draftBox ? "" : "disabled"}>Add black box</button>
-                <button id="undo-box" ${current.file.manual[current.pageIndex].length ? "" : "disabled"}>Undo last box</button>
+                <button id="undo-box" ${current.file.manual[current.pageIndex].length ? "" : "disabled"}>Undo</button>
                 <button id="zoom-out">Zoom out</button>
                 <button id="zoom-in">Zoom in</button>
+                <label class="missed">Missed term <input id="extra-term" type="text"></label>
+                <button id="redact-everywhere">Redact this everywhere</button>
               </div>
-              ${current.file.manual[current.pageIndex].length ? `<ul class="box-list">${current.file.manual[current.pageIndex].map((_, index) => `<li>Box ${index + 1} <button class="remove-box quiet" data-index="${index}">Remove</button></li>`).join("")}</ul>` : "<p>No manual boxes on this page.</p>"}
-              <label>Missed term <input id="extra-term" type="text"></label>
-              <button id="redact-everywhere">Redact this everywhere</button>
               <div class="page-view">
                 <div class="page-stage" id="page-stage" tabindex="0" style="width:${Math.round(state.zoom * 100)}%">
                   <img alt="Redacted page" draggable="false" src="${current.file.pageImages[current.pageIndex]}">
@@ -611,9 +641,15 @@ function kitView(
                   ${state.draftBox ? `<span class="manual-box draft" style="left:${state.draftBox.x * 100}%;top:${state.draftBox.y * 100}%;width:${state.draftBox.w * 100}%;height:${state.draftBox.h * 100}%"></span>` : ""}
                 </div>
               </div>
-              <p class="muted">Drag on the page to cover a miss, or focus the page and use the arrow keys. Shift plus arrows resizes the box. Enter adds it. Escape clears the draft.</p>
-              <button class="quiet" id="prev" ${state.current === 0 ? "disabled" : ""}>Previous page</button>
-              <button class="quiet" id="next" ${state.current >= pages.length - 1 ? "disabled" : ""}>Next page</button>
+              ${current.file.manual[current.pageIndex].length ? `<ul class="box-list">${current.file.manual[current.pageIndex].map((_, index) => `<li>Box ${index + 1} <button class="remove-box" data-index="${index}">Remove</button></li>`).join("")}</ul>` : ""}
+              <p class="muted review-hint">Drag on the page to cover a miss, or focus the page and use the arrow keys. Shift plus arrows resizes the box. Enter adds it. Escape clears the draft.</p>
+              <div class="confirm-bar">
+                <label class="confirm"><input type="checkbox" id="checked" ${state.checked.has(pageKey(current.file.id, current.pageIndex)) ? "checked" : ""}> I checked this page</label>
+                <div class="page-nav">
+                  <button id="prev" ${state.current === 0 ? "disabled" : ""}>Previous page</button>
+                  <button id="next" ${state.current >= pages.length - 1 ? "disabled" : ""}>Next page</button>
+                </div>
+              </div>
             </div>
           </div>
         ` : "<p>No redacted pages yet.</p>"}
