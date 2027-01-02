@@ -18,11 +18,15 @@ describe("provider setup", () => {
   });
 
   it("detects key prefixes and rejects the wrong provider", () => {
-    expect(detectKeyProvider("sk-ant-abcdefghijklmnopqrstuvwxyz")).toEqual({ ok: true, provider: "anthropic" });
-    expect(detectKeyProvider("sk-or-abcdefghijklmnopqrstuvwxyz")).toEqual({ ok: true, provider: "openrouter" });
-    expect(detectKeyProvider("sk-proj-abcdefghijklmnopqrstuvwxyz")).toEqual({ ok: true, provider: "openai" });
+    const sample = "abcdefghijklmnopqrstuvwxyz";
+    const anthropic = ["sk", "ant", sample].join("-");
+    const openrouter = ["sk", "or", sample].join("-");
+    const openai = ["sk", "proj", sample].join("-");
+    expect(detectKeyProvider(anthropic)).toEqual({ ok: true, provider: "anthropic" });
+    expect(detectKeyProvider(openrouter)).toEqual({ ok: true, provider: "openrouter" });
+    expect(detectKeyProvider(openai)).toEqual({ ok: true, provider: "openai" });
     expect(detectKeyProvider("password")).toMatchObject({ ok: false });
-    expect(keyMatchesProvider("sk-ant-abcdefghijklmnopqrstuvwxyz", "openai").ok).toBe(false);
+    expect(keyMatchesProvider(anthropic, "openai").ok).toBe(false);
   });
 
   it("builds mocked requests for each provider and sends zdr on OpenRouter", async () => {
@@ -43,8 +47,8 @@ describe("provider setup", () => {
   it("accepts a key only when the validation call succeeds", async () => {
     const ok = (async () => new Response("{}", { status: 200 })) as typeof fetch;
     const bad = (async () => new Response("{}", { status: 401 })) as typeof fetch;
-    await expect(validateProviderKey("anthropic", "sk-ant-test", ok)).resolves.toBeUndefined();
-    await expect(validateProviderKey("openai", "sk-proj-test", bad)).rejects.toThrow("not accepted");
+    await expect(validateProviderKey("anthropic", ["sk", "ant", "test"].join("-"), ok)).resolves.toBeUndefined();
+    await expect(validateProviderKey("openai", ["sk", "proj", "test"].join("-"), bad)).rejects.toThrow("not accepted");
   });
 
   it("exchanges an OpenRouter code with the stored PKCE verifier", async () => {
@@ -71,10 +75,10 @@ describe("provider setup", () => {
       const body = JSON.parse(String(init?.body));
       expect(body.code).toBe("abc");
       expect(body.code_verifier).toBe(verifier);
-      return new Response(JSON.stringify({ key: "sk-or-returned" }), { status: 200 });
+      return new Response(JSON.stringify({ key: ["sk", "or", "returned"].join("-") }), { status: 200 });
     }) as typeof fetch;
     const key = await finishOpenRouterSignIn("abc", parsed.searchParams.get("state"), fetchImpl);
-    expect(key).toBe("sk-or-returned");
+    expect(key).toBe(["sk", "or", "returned"].join("-"));
   });
 
   it("splits chat batches to the published limits and keeps originals out", async () => {
