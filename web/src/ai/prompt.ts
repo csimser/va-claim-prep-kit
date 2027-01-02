@@ -6,6 +6,8 @@ If something is implied, suspected, or ruled out but never formally diagnosed, l
 Quote or cite the source document and date for every factual claim.
 This is not a rating decision, not legal advice, and not a substitute for an accredited VSO.
 Do not guarantee any rating or outcome.
+Describe worst days, not best days, when the records show both.
+If a rating section is named, use the bundled snapshot text for that section.
 Work in the step the user names, then stop and wait.`;
 
 export function inventoryPrompt(files: Array<{ name: string; pages: number }>): string {

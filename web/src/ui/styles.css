@@ -15,7 +15,7 @@
   color: #1b2836;
   background: #f7f9fb;
   font-family: "Public Sans", "Segoe UI", sans-serif;
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1.5;
 }
 
@@ -50,6 +50,56 @@ body { margin: 0; background: #f7f9fb; }
 .crisis-bar,
 .site-footer p {
   margin: 0;
+}
+
+.text-size {
+  display: flex;
+  gap: 8px;
+}
+
+.text-size button { min-height: 40px; }
+
+.choice {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  margin: 16px 0 24px;
+}
+
+.choice-card,
+.guide,
+.safety,
+.chat-batch {
+  border: 2px solid #334155;
+  padding: 16px;
+  margin: 0 0 16px;
+}
+
+.choice-card h2,
+.guide h2,
+.safety h2 { margin-top: 0; }
+
+.beta,
+.recommended {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border: 2px solid #0b2545;
+  font-size: 0.875rem;
+}
+
+.guide li { margin: 0 0 12px; }
+
+select {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  font: inherit;
+  border: 2px solid #334155;
+  border-radius: 4px;
+  background: #ffffff;
 }
 
 .crisis-bar {
@@ -479,6 +529,15 @@ label:has(> input[type="checkbox"]) {
   align-items: center;
   gap: 8px;
   font-weight: 400;
+}
+
+@media print {
+  .site-header,
+  .crisis-bar,
+  .site-footer,
+  .text-size,
+  #print-guide { display: none; }
+  .help-guide { border: 0; }
 }
 
 @media (max-width: 1100px) {

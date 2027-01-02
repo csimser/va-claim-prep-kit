@@ -7,15 +7,19 @@ import { createBrowserCanvas } from "../pdf/browserCanvas";
 import { loadPdf, rebuildRedactedPdf, redactPdfToImages, type ManualBox, type PagePlan } from "../pdf/redactPdf";
 import { analysisUnlocked, pageKey, type PageRef } from "../verify/state";
 import { loadSnapshot, searchSnapshot, type RuleSnapshot } from "../rules/snapshot";
-import { createBrowserClient } from "../ai/client";
+import { createBrowserClient, validateProviderKey } from "../ai/client";
 import { estimateAnalysisCost } from "../ai/cost";
+import { keyMatchesProvider } from "../ai/keyPrefix";
 import { getApiKey, setApiKey } from "../ai/keyStore";
-import { DEFAULT_MODEL } from "../ai/model";
+import { defaultModel, MODELS } from "../ai/models";
+import { finishOpenRouterSignIn, oauthAvailable, startOpenRouterSignIn } from "../ai/oauth";
+import { BETA_NOTE, PROVIDERS, type ProviderId } from "../ai/providers";
 import { redactPlainText } from "../ai/redactedText";
 import { loadAnalysisState, type AnalysisState } from "../ai/resume";
 import { runInventory, runNextBatch } from "../ai/runAnalysis";
 import { continueExamPrep, startExamPrep } from "../ai/examPrep";
 import { buildClaudeCodeZip } from "../export/zipExport";
+import { buildChatBatches, zipChatBatch } from "../export/chatExport";
 
 const embeddedPdfWorker = (globalThis as { __PDF_WORKER_SRC__?: string }).__PDF_WORKER_SRC__;
 if (embeddedPdfWorker && location.protocol === "file:") {
@@ -66,8 +70,15 @@ const state = {
   examAnswer: "",
   extraTerms: [] as string[],
   draftBox: null as ManualBox | null,
-  view: "landing" as "landing" | "disclaimer" | "kit",
+  view: "landing" as "landing" | "disclaimer" | "kit" | "help",
   kitStep: "identifiers" as "identifiers" | "redact" | "review" | "download" | "analysis",
+  provider: "anthropic" as ProviderId,
+  model: "claude-sonnet-5-6",
+  customModel: "",
+  keyChecked: false,
+  keyMessage: "",
+  textSize: 18,
+  chatBatches: [] as Array<{ index: number; prompt: string; zip: Uint8Array }>,
   estimate: null as { inputTokens: number; outputTokens: number; dollars: number } | null,
   identifiers: {
     last: "",
@@ -440,6 +451,10 @@ function applyRoute(): void {
     }
     return;
   }
+  if (hash === "/help") {
+    state.view = "help";
+    return;
+  }
   state.view = hash === "/disclaimer" ? "disclaimer" : "landing";
 }
 
@@ -475,6 +490,10 @@ function headerBar(): string {
   return `
     <header class="site-header">
       <p class="wordmark">VA Claim Prep Kit</p>
+      <div class="text-size" role="group" aria-label="Text size">
+        <button type="button" id="text-smaller">Smaller text</button>
+        <button type="button" id="text-larger">Larger text</button>
+      </div>
       <p class="header-note">Not affiliated with VA</p>
     </header>
     <p class="crisis-bar"><strong>Veterans Crisis Line: 988, then press 1.</strong></p>
@@ -493,6 +512,7 @@ function render(): void {
     ${state.view === "landing" ? landingView() : ""}
     ${state.view === "disclaimer" ? disclaimerView() : ""}
     ${state.view === "kit" ? kitView(pages, current, unlocked) : ""}
+    ${state.view === "help" ? helpView() : ""}
     ${footerBar()}
   `);
   bindView(root, pages, current);
@@ -512,6 +532,7 @@ function landingView(): string {
         <p class="secondary-links">
           <a href="https://github.com/csimser/va-claim-prep-kit/releases/latest">Download the offline file</a>
           <a href="https://github.com/csimser/va-claim-prep-kit">Source on GitHub</a>
+          <a href="#/help">Guide for a helper</a>
         </p>
       </div>
       <h2>How it works</h2>
@@ -536,6 +557,125 @@ function landingView(): string {
         <h2>Privacy</h2>
         <p>The files stay on this computer. They are not uploaded by this page. If you choose analysis, only redacted text is sent to Anthropic.</p>
       </div>
+    </section>
+  `;
+}
+
+function activeModel(): string {
+  if (state.provider === "openrouter" && state.customModel.trim()) return state.customModel.trim();
+  return state.model || defaultModel(state.provider).id;
+}
+
+function choiceHtml(): string {
+  const hosted = oauthAvailable();
+  return `
+    <div class="choice" id="analysis-choice">
+      <article class="choice-card">
+        <h2>Sign in with OpenRouter ${PROVIDERS.openrouter.beta ? "<span class=\"beta\">Beta</span>" : ""}</h2>
+        <p>OpenRouter can make a key after you sign in. You do not copy the key yourself.</p>
+        ${PROVIDERS.openrouter.beta ? `<p class="muted">${BETA_NOTE}</p>` : ""}
+        ${hosted
+          ? `<button id="openrouter-signin">Sign in with OpenRouter</button>`
+          : `<p>This offline file cannot finish OpenRouter sign-in. Paste an OpenRouter key below.</p>`}
+      </article>
+      <article class="choice-card">
+        <h2>Paste an Anthropic key <span class="recommended">Recommended</span></h2>
+        <p>Anthropic is the tested option. Choose this if you already have an Anthropic key, or follow the guide below.</p>
+        <button id="pick-anthropic">Use Anthropic</button>
+      </article>
+      <article class="choice-card">
+        <h2>Paste an OpenAI key ${PROVIDERS.openai.beta ? "<span class=\"beta\">Beta</span>" : ""}</h2>
+        <p>OpenAI calls from the browser worked in a header check. A live account has not been tested.</p>
+        ${PROVIDERS.openai.beta ? `<p class="muted">${BETA_NOTE}</p>` : ""}
+        <button id="pick-openai">Use OpenAI</button>
+      </article>
+    </div>
+  `;
+}
+
+function guideHtml(): string {
+  const guides: Record<ProviderId, Array<[string, string]>> = {
+    anthropic: [
+      ["Sign in or create an account.", "https://platform.claude.com/"],
+      ["Buy at least $5 of credits.", "https://platform.claude.com/spending/billing"],
+      ["Set a $10 monthly limit. Leave auto-reload off.", "https://platform.claude.com/spending/spend-limits"],
+      ["Create a key and copy it once.", "https://platform.claude.com/keys/api-keys"],
+    ],
+    openai: [
+      ["Sign in or create an account.", "https://platform.openai.com/signup"],
+      ["Buy at least $5 of credits. The default amount is $10.", "https://platform.openai.com/settings/organization/billing"],
+      ["Turn off auto-reload. OpenAI turns it on during setup. Set a $10 monthly limit.", "https://platform.openai.com/settings/organization/limits"],
+      ["Create a key and copy it once.", "https://platform.openai.com/api-keys"],
+    ],
+    openrouter: [
+      ["Sign in or create an account.", "https://openrouter.ai/"],
+      ["Buy at least $5 of credits. A card purchase adds a fee. A $5 purchase costs $5.80.", "https://openrouter.ai/settings/credits"],
+      ["Open privacy settings and keep zero data retention on.", "https://openrouter.ai/settings/privacy"],
+      ["Create a key if you are pasting one. Set a $10 limit.", "https://openrouter.ai/settings/keys"],
+    ],
+  };
+  const steps = guides[state.provider];
+  return `
+    <div class="guide" id="key-guide">
+      <h2>How to get an ${escapeAttr(PROVIDERS[state.provider].label)} key</h2>
+      <ol>
+        ${steps.map(([text, href]) => `<li>${escapeAttr(text)} <a class="button" href="${href}" target="_blank" rel="noopener noreferrer">Open this page</a></li>`).join("")}
+      </ol>
+      <p>A typical claim analysis with the default model is often a few cents to a few dollars. The table below shows the estimate for your files.</p>
+      <p><a href="${revokeUrl()}">Delete your key when you are done</a></p>
+    </div>
+  `;
+}
+
+function revokeUrl(): string {
+  if (state.provider === "openai") return "https://platform.openai.com/api-keys";
+  if (state.provider === "openrouter") return "https://openrouter.ai/settings/keys";
+  return "https://platform.claude.com/keys/api-keys";
+}
+
+function keySafetyHtml(): string {
+  return `
+    <div class="safety">
+      <h2>Keep the key private</h2>
+      <p>Your key works like a credit card number. Never email it, text it, or read it aloud. VA and VSOs will never ask for it. Anyone who asks is running a scam.</p>
+    </div>
+  `;
+}
+
+function modelHtml(): string {
+  const choices = MODELS.filter((model) => model.provider === state.provider);
+  return `
+    <label>Model
+      <select id="model">
+        ${choices.map((model) => `<option value="${escapeAttr(model.id)}" ${model.id === state.model ? "selected" : ""}>${escapeAttr(model.label)}${model.tested ? "" : " (not tested)"}</option>`).join("")}
+      </select>
+    </label>
+    ${state.provider === "openrouter" ? `
+      <details>
+        <summary>Advanced</summary>
+        <label>Any model id <input id="custom-model" type="text" value="${escapeAttr(state.customModel)}"></label>
+        <p class="muted">Any model is not tested. If that model has no zero-data-retention endpoint, the request stops.</p>
+      </details>
+    ` : ""}
+  `;
+}
+
+function helpView(): string {
+  return `
+    <section class="help-guide" id="helper-guide">
+      <h1>For the family member helping you</h1>
+      <p>This kit removes names, Social Security numbers, and other identifiers from VA claim PDFs on this computer. The files are not uploaded by the kit.</p>
+      <ol>
+        <li>Open the kit and read the warning. Type I UNDERSTAND.</li>
+        <li>Enter the identifiers to hide. These stay in the browser for this session.</li>
+        <li>Choose the PDF files and select Redact.</li>
+        <li>Open every output page. Cover anything the kit missed. Check I checked this page on every page.</li>
+        <li>Download the redacted PDFs only after every page is checked.</li>
+        <li>Analysis is optional. An API key works like a credit card number. Do not email it or read it aloud. VA and VSOs will never ask for it.</li>
+        <li>If you want free filing help, contact DAV, VFW, or the American Legion.</li>
+      </ol>
+      <p>Veterans Crisis Line: 988, then press 1.</p>
+      <p><button id="print-guide">Print this guide</button></p>
     </section>
   `;
 }
@@ -670,26 +810,56 @@ function kitView(
       <section>
         <h1>Analysis</h1>
         <p>${unlocked ? "Every page is marked checked." : "Analysis stays locked until every output page is marked checked."}</p>
-        <p>This build can send redacted text to Anthropic. Original PDFs are not sent. No request is made until you confirm the cost estimate. A live Anthropic call has not been tested in this preview.</p>
-        <label>Anthropic API key <input id="api-key" type="password" value="${escapeAttr(state.apiKey)}"></label>
+        <p>An API key is a secret that lets this page send redacted text to a company and charge your account. Original PDFs are not sent.</p>
+        ${choiceHtml()}
+        ${guideHtml()}
+        ${keySafetyHtml()}
+        <label>API key <input id="api-key" type="password" value="${escapeAttr(state.apiKey)}" autocomplete="off"></label>
+        <button id="check-key">Check this key</button>
+        <p id="key-status">${escapeAttr(state.keyMessage)}</p>
         <label><input type="checkbox" id="persist-key" ${state.persistKey ? "checked" : ""}> Store the key on this computer</label>
-        <p class="muted">The key stays in memory unless you check that box. Anyone who can use this browser profile can read a stored key.</p>
+        <p class="muted">The key stays in memory unless you check that box. The app forgets it when the tab closes if you leave that box empty. Anyone who can use this browser profile can read a stored key.</p>
+        ${modelHtml()}
         <label>MY CONTEXT, no identifiers <textarea id="context">${escapeAttr(state.context)}</textarea></label>
         ${state.estimate ? `
           <table class="estimate-table">
             <tbody>
-              <tr><th>Model</th><td>${escapeAttr(DEFAULT_MODEL)}</td></tr>
+              <tr><th>Provider</th><td>${escapeAttr(PROVIDERS[state.provider].label)}</td></tr>
+              <tr><th>Model</th><td>${escapeAttr(activeModel())}</td></tr>
               <tr><th>Input tokens</th><td>${state.estimate.inputTokens}</td></tr>
               <tr><th>Output tokens</th><td>${state.estimate.outputTokens}</td></tr>
               <tr><th>Estimated cost</th><td>$${state.estimate.dollars.toFixed(2)}</td></tr>
             </tbody>
           </table>
-          <p>This is an estimate, not a quote. The real bill is whatever Anthropic charges.</p>
+          <p>This is an estimate, not a quote. The real bill is whatever the provider charges.</p>
         ` : `<p id="estimate">Cost estimate appears after redaction.</p>`}
         <button class="primary" id="analyze" ${unlocked ? "" : "disabled"}>Start analysis</button>
         <button id="next-batch" ${unlocked && state.analysis ? "" : "disabled"}>Process next batch</button>
         <button id="download-analysis" ${state.analysis?.claimAnalysis ? "" : "disabled"}>Download claim analysis</button>
         <pre id="analysis-result">${escapeAttr(state.inventory || state.analysis?.claimAnalysis || "")}</pre>
+      </section>
+      <section>
+        <h2>Use the ChatGPT or Claude you already pay for</h2>
+        <p>No API key is needed. Download redacted batches, upload them in the chat you already use, and paste the prompt for that batch.</p>
+        <p class="muted">Claude chat allows 20 files, and it reads pictures in a PDF only through page 100. ChatGPT paid plans allow 20 files in one message. Batches stay inside those limits. Checked January 2, 2027.</p>
+        <button id="export-chat" ${unlocked ? "" : "disabled"}>Prepare chat batches</button>
+        ${state.chatBatches.map((batch) => `
+          <div class="chat-batch">
+            <p><strong>Batch ${batch.index}</strong></p>
+            <button class="download-chat" data-index="${batch.index}">Download batch ${batch.index}</button>
+            <pre>${escapeAttr(batch.prompt)}</pre>
+          </div>
+        `).join("")}
+      </section>
+      <section>
+        <h2>Need help filing?</h2>
+        <p>Free help is available from accredited Veterans Service Organizations. They do not charge to help you file.</p>
+        <p class="secondary-links">
+          <a href="https://www.dav.org/">DAV</a>
+          <a href="https://www.vfw.org/">VFW</a>
+          <a href="https://www.legion.org/">American Legion</a>
+        </p>
+        <p><a href="#/help">Print the guide for a family member</a></p>
       </section>
       <section>
         <h2>Exam prep</h2>
@@ -807,6 +977,42 @@ function bindView(
   });
   root.querySelector("#exam-continue")?.addEventListener("click", () => {
     void sendExamAnswer();
+  });
+  root.querySelector("#text-smaller")?.addEventListener("click", () => setTextSize(state.textSize - 2));
+  root.querySelector("#text-larger")?.addEventListener("click", () => setTextSize(state.textSize + 2));
+  root.querySelector("#print-guide")?.addEventListener("click", () => window.print());
+  root.querySelector("#pick-anthropic")?.addEventListener("click", () => chooseProvider("anthropic"));
+  root.querySelector("#pick-openai")?.addEventListener("click", () => chooseProvider("openai"));
+  root.querySelector("#openrouter-signin")?.addEventListener("click", () => {
+    void beginOpenRouter();
+  });
+  root.querySelector("#check-key")?.addEventListener("click", () => {
+    void checkKey();
+  });
+  root.querySelector("#model")?.addEventListener("change", (event) => {
+    state.model = (event.target as HTMLSelectElement).value;
+    state.keyChecked = false;
+    refreshEstimate();
+    render();
+  });
+  root.querySelector("#export-chat")?.addEventListener("click", () => {
+    void prepareChatBatches();
+  });
+  root.querySelectorAll(".download-chat").forEach((button) => {
+    button.addEventListener("click", () => {
+      const index = Number((button as HTMLElement).dataset.index);
+      const batch = state.chatBatches.find((item) => item.index === index);
+      if (!batch) return;
+      const copy = new Uint8Array(batch.zip.byteLength);
+      copy.set(batch.zip);
+      const blob = new Blob([copy.buffer], { type: "application/zip" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `chat-batch-${batch.index}.zip`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
   });
   root.querySelector("#analyze")?.addEventListener("click", () => {
     void startAnalysis();
@@ -961,9 +1167,85 @@ function captureAnalysisForm(): void {
   const key = document.getElementById("api-key") as HTMLInputElement | null;
   const persist = document.getElementById("persist-key") as HTMLInputElement | null;
   const context = document.getElementById("context") as HTMLTextAreaElement | null;
+  const custom = document.getElementById("custom-model") as HTMLInputElement | null;
   if (key) state.apiKey = key.value;
   if (persist) state.persistKey = persist.checked;
   if (context) state.context = context.value;
+  if (custom) state.customModel = custom.value;
+}
+
+function setTextSize(size: number): void {
+  state.textSize = Math.min(24, Math.max(16, size));
+  document.documentElement.style.fontSize = `${state.textSize}px`;
+  try {
+    localStorage.setItem("claim-prep-text-size", String(state.textSize));
+  } catch {
+    // Text size still applies for this visit.
+  }
+}
+
+function chooseProvider(provider: ProviderId): void {
+  state.provider = provider;
+  state.model = defaultModel(provider).id;
+  state.customModel = "";
+  state.keyChecked = false;
+  state.keyMessage = "";
+  refreshEstimate();
+  render();
+}
+
+async function beginOpenRouter(): Promise<void> {
+  try {
+    const callback = `${location.origin}${location.pathname}`;
+    location.href = await startOpenRouterSignIn(callback);
+  } catch (error) {
+    state.message = error instanceof Error ? error.message : String(error);
+    render();
+  }
+}
+
+async function checkKey(): Promise<void> {
+  captureAnalysisForm();
+  const key = state.apiKey.trim();
+  if (key.startsWith("sk-ant-")) state.provider = "anthropic";
+  else if (key.startsWith("sk-or-")) state.provider = "openrouter";
+  else if (key.startsWith("sk-")) state.provider = "openai";
+  if (state.model && !MODELS.some((model) => model.id === state.model && model.provider === state.provider)) {
+    state.model = defaultModel(state.provider).id;
+  }
+  const match = keyMatchesProvider(key, state.provider);
+  if (!match.ok) {
+    state.keyChecked = false;
+    state.keyMessage = match.reason;
+    render();
+    return;
+  }
+  try {
+    await validateProviderKey(state.provider, key);
+    state.keyChecked = true;
+    state.keyMessage = "Key accepted.";
+  } catch (error) {
+    state.keyChecked = false;
+    state.keyMessage = error instanceof Error ? error.message : String(error);
+  }
+  render();
+}
+
+async function prepareChatBatches(): Promise<void> {
+  captureAnalysisForm();
+  if (!analysisUnlocked(allPages(), state.checked)) {
+    state.message = "Chat batches stay locked until every output page is marked checked.";
+    render();
+    return;
+  }
+  const batches = await buildChatBatches(
+    state.outputs.map((file) => ({ name: file.name, bytes: file.bytes, pageCount: file.pageCount })),
+    state.files.map((file) => file.name),
+    state.context,
+  );
+  state.chatBatches = batches.map((batch) => ({ index: batch.index, prompt: batch.prompt, zip: zipChatBatch(batch) }));
+  state.message = `${state.chatBatches.length} chat batch${state.chatBatches.length === 1 ? "" : "es"} ready.`;
+  render();
 }
 
 function refreshEstimate(): void {
@@ -973,9 +1255,9 @@ function refreshEstimate(): void {
     state.estimateText = "Cost estimate appears after redaction.";
     return;
   }
-  const estimate = estimateAnalysisCost(text, Math.max(state.outputs.length, 1));
+  const estimate = estimateAnalysisCost(text, Math.max(state.outputs.length, 1), state.provider, activeModel());
   state.estimate = estimate;
-  state.estimateText = `Model ${DEFAULT_MODEL}. Estimated input tokens: ${estimate.inputTokens}. Estimated output tokens: ${estimate.outputTokens}. Estimated cost: $${estimate.dollars.toFixed(2)}. The real bill is whatever Anthropic charges.`;
+  state.estimateText = `Model ${activeModel()}. Estimated input tokens: ${estimate.inputTokens}. Estimated output tokens: ${estimate.outputTokens}. Estimated cost: $${estimate.dollars.toFixed(2)}.`;
 }
 
 async function startAnalysis(): Promise<void> {
@@ -987,7 +1269,12 @@ async function startAnalysis(): Promise<void> {
   }
   setApiKey(state.apiKey, state.persistKey);
   if (!getApiKey()) {
-    state.message = "Enter an Anthropic API key before analysis.";
+    state.message = "Enter an API key before analysis.";
+    render();
+    return;
+  }
+  if (!state.keyChecked) {
+    state.message = "Check the key before analysis.";
     render();
     return;
   }
@@ -995,11 +1282,13 @@ async function startAnalysis(): Promise<void> {
   state.busy = true;
   render();
   try {
-    const client = createBrowserClient();
+    const client = createBrowserClient(state.provider);
     state.inventory = await runInventory(
       client,
       getApiKey(),
       state.outputs.map((file) => ({ name: file.name, pages: file.pageCount })),
+      state.provider,
+      activeModel(),
     );
     state.analysis = {
       claimAnalysis: "",
@@ -1023,7 +1312,7 @@ async function processNextBatch(): Promise<void> {
   state.busy = true;
   render();
   try {
-    state.analysis = await runNextBatch(createBrowserClient(), getApiKey(), state.analysis);
+    state.analysis = await runNextBatch(createBrowserClient(state.provider), getApiKey(), state.analysis, state.provider, activeModel());
   } catch (error) {
     state.message = error instanceof Error ? error.message : String(error);
   } finally {
@@ -1041,12 +1330,12 @@ async function beginExamPrep(): Promise<void> {
     return;
   }
   if (!getApiKey()) {
-    state.message = "Enter an Anthropic API key before exam prep.";
+    state.message = "Enter an API key before exam prep.";
     render();
     return;
   }
   try {
-    state.examPrep = await startExamPrep(createBrowserClient(), getApiKey(), state.analysis.claimAnalysis);
+    state.examPrep = await startExamPrep(createBrowserClient(state.provider), getApiKey(), state.analysis.claimAnalysis, state.provider, activeModel());
   } catch (error) {
     state.message = error instanceof Error ? error.message : String(error);
   }
@@ -1060,11 +1349,13 @@ async function sendExamAnswer(): Promise<void> {
   if (!state.analysis?.claimAnalysis || !state.examPrep) return;
   try {
     state.examPrep = await continueExamPrep(
-      createBrowserClient(),
+      createBrowserClient(state.provider),
       getApiKey(),
       state.analysis.claimAnalysis,
       state.examPrep,
       state.examAnswer,
+      state.provider,
+      activeModel(),
     );
     state.examAnswer = "";
   } catch (error) {
@@ -1073,8 +1364,34 @@ async function sendExamAnswer(): Promise<void> {
   render();
 }
 
+async function finishOAuthReturn(): Promise<void> {
+  const params = new URLSearchParams(location.search);
+  const code = params.get("code");
+  if (!code) return;
+  try {
+    const key = await finishOpenRouterSignIn(code, params.get("state"));
+    state.provider = "openrouter";
+    state.model = defaultModel("openrouter").id;
+    state.apiKey = key;
+    setApiKey(key, false);
+    state.keyChecked = false;
+    state.keyMessage = "OpenRouter sign-in finished. Check the key before analysis.";
+    history.replaceState(null, "", `${location.pathname}#/kit/analysis`);
+  } catch (error) {
+    state.message = error instanceof Error ? error.message : String(error);
+    history.replaceState(null, "", `${location.pathname}${location.hash}`);
+  }
+}
+
 async function start(): Promise<void> {
   window.addEventListener("hashchange", () => render());
+  try {
+    const savedSize = Number(localStorage.getItem("claim-prep-text-size") || "18");
+    if (savedSize) setTextSize(savedSize);
+  } catch {
+    setTextSize(18);
+  }
+  await finishOAuthReturn();
   if ("serviceWorker" in navigator) {
     try {
       await navigator.serviceWorker.register("/sw.js");
