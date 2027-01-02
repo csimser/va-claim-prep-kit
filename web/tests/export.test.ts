@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { unzipSync, strFromU8 } from "fflate";
-import { buildClaudeCodeZip } from "../src/export/zipExport";
+import { buildClaudeCodeZip, buildRedactedZip } from "../src/export/zipExport";
 
 describe("Claude Code zip export", () => {
   it("includes redacted files and prompts, and excludes originals", () => {
@@ -36,5 +36,18 @@ describe("Claude Code zip export", () => {
         rulesDate: "",
       }),
     ).toThrow(/redacted/);
+  });
+
+  it("packs every redacted PDF and no original", () => {
+    const zip = buildRedactedZip(
+      [
+        { name: "visit_redacted.pdf", bytes: new Uint8Array([1, 2]) },
+        { name: "labs_redacted.pdf", bytes: new Uint8Array([3, 4]) },
+      ],
+      ["visit.pdf", "labs.pdf"],
+    );
+    const files = unzipSync(zip);
+    expect(Object.keys(files).sort()).toEqual(["labs_redacted.pdf", "visit_redacted.pdf"]);
+    expect(Object.keys(files).some((name) => name === "visit.pdf" || name === "labs.pdf")).toBe(false);
   });
 });
