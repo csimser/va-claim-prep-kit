@@ -24,7 +24,11 @@ const bundled = await build({
   define: { "import.meta.url": '"file:///va-claim-prep.html"' },
 });
 
-const css = readFileSync(join(root, "src/ui/styles.css"), "utf8");
+let css = readFileSync(join(root, "src/ui/styles.css"), "utf8");
+css = css.replace(/url\("\/fonts\/([^"]+)"\)/g, (_match, name) => {
+  const bytes = readFileSync(join(root, "public/fonts", name));
+  return `url("data:font/woff2;base64,${bytes.toString("base64")}")`;
+});
 const pdfWorker = b64(join(root, "node_modules/pdfjs-dist/build/pdf.worker.min.mjs"));
 const trained = gunzipSync(readFileSync(join(root, "public/tesseract/eng.traineddata.gz")));
 const trainedB64 = trained.toString("base64");
@@ -56,6 +60,10 @@ window.__OCR_ASSETS__ = {
   workerBlobURL: false,
 };
 window.__RULES__ = ${JSON.stringify({ snapshot, sections })};
+const theme = new URLSearchParams(location.search).get("theme");
+if (theme === "a" || theme === "b" || theme === "c" || theme === "d") {
+  document.documentElement.dataset.theme = theme;
+}
 `;
 
 const html = `<!doctype html>

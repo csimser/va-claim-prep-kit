@@ -182,3 +182,298 @@ pre {
   background: #fff;
   padding: 8px;
 }
+
+.steps,
+.page-table {
+  display: none;
+}
+
+@font-face {
+  font-family: "Public Sans";
+  src: url("/fonts/public-sans-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Public Sans";
+  src: url("/fonts/public-sans-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/fonts/ibm-plex-sans-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/fonts/ibm-plex-sans-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Source Serif 4";
+  src: url("/fonts/source-serif-4-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Source Serif 4";
+  src: url("/fonts/source-serif-4-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibm-plex-mono-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+}
+
+html[data-theme="a"] {
+  color: #1b2836;
+  background: #ffffff;
+  font-family: "Public Sans", "Segoe UI", sans-serif;
+  font-size: 17px;
+}
+html[data-theme="a"] body { background: #ffffff; }
+html[data-theme="a"] main { max-width: 1120px; }
+html[data-theme="a"] .banner {
+  background: #0b2545;
+  color: #ffffff;
+  border: 2px solid #0b2545;
+}
+html[data-theme="a"] .steps {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0;
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+  border: 2px solid #0b2545;
+}
+html[data-theme="a"] .steps li {
+  padding: 10px 12px;
+  border-right: 2px solid #0b2545;
+  font-weight: 700;
+  color: #0b2545;
+  background: #f4f7fb;
+}
+html[data-theme="a"] .steps li:last-child { border-right: 0; }
+html[data-theme="a"] section {
+  border: 2px solid #334155;
+  background: #ffffff;
+}
+html[data-theme="a"] h1,
+html[data-theme="a"] h2 { color: #0b2545; }
+html[data-theme="a"] button {
+  color: #ffffff;
+  background: #0b2545;
+  border: 2px solid #0b2545;
+}
+html[data-theme="a"] button:disabled {
+  color: #334155;
+  background: #e6ebf1;
+  border-color: #64748b;
+}
+html[data-theme="a"] input,
+html[data-theme="a"] textarea,
+html[data-theme="a"] .drop,
+html[data-theme="a"] .page-view,
+html[data-theme="a"] pre {
+  border-color: #334155;
+  background: #ffffff;
+  color: #1b2836;
+}
+html[data-theme="a"] .muted { color: #334155; }
+html[data-theme="a"] button:focus,
+html[data-theme="a"] input:focus,
+html[data-theme="a"] textarea:focus,
+html[data-theme="a"] a:focus,
+html[data-theme="a"] .page-stage:focus {
+  outline: 3px solid #0b57d0;
+  outline-offset: 2px;
+}
+
+html[data-theme="b"] {
+  color: #1c2830;
+  background: #f4f7f7;
+  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.35;
+}
+html[data-theme="b"] body { background: #f4f7f7; }
+html[data-theme="b"] main { max-width: 1280px; padding-top: 16px; }
+html[data-theme="b"] h1 { font-size: 1.45rem; }
+html[data-theme="b"] h2 { font-size: 1.05rem; margin-bottom: 8px; }
+html[data-theme="b"] section {
+  background: #ffffff;
+  border: 1px solid #c5d0d0;
+  padding: 12px 14px;
+  margin: 10px 0;
+}
+html[data-theme="b"] .banner {
+  background: #0f4c4a;
+  color: #ffffff;
+}
+html[data-theme="b"] label { margin: 6px 0; }
+html[data-theme="b"] button {
+  color: #ffffff;
+  background: #0f5f5c;
+  border: 1px solid #0f5f5c;
+  padding: 7px 10px;
+}
+html[data-theme="b"] button:disabled {
+  color: #3d4c4c;
+  background: #e4ecec;
+  border-color: #8aa0a0;
+}
+html[data-theme="b"] input,
+html[data-theme="b"] textarea {
+  border-color: #7d9090;
+  color: #1c2830;
+  background: #ffffff;
+}
+html[data-theme="b"] .muted { color: #3d4c4c; }
+html[data-theme="b"] .page-table {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  background: #ffffff;
+}
+html[data-theme="b"] .page-table th,
+html[data-theme="b"] .page-table td {
+  border: 1px solid #c5d0d0;
+  padding: 6px 8px;
+  text-align: left;
+}
+html[data-theme="b"] .page-table th {
+  background: #e7eeee;
+  color: #0f4c4a;
+}
+html[data-theme="b"] button:focus,
+html[data-theme="b"] input:focus,
+html[data-theme="b"] textarea:focus,
+html[data-theme="b"] a:focus,
+html[data-theme="b"] .page-stage:focus {
+  outline: 3px solid #0b57d0;
+  outline-offset: 2px;
+}
+
+html[data-theme="c"] {
+  color: #2b2723;
+  background: #f6f1e8;
+  font-family: "Public Sans", "Segoe UI", sans-serif;
+  font-size: 18px;
+}
+html[data-theme="c"] body { background: #f6f1e8; }
+html[data-theme="c"] main { max-width: 860px; padding: 48px 36px 88px; }
+html[data-theme="c"] h1,
+html[data-theme="c"] h2 {
+  font-family: "Source Serif 4", "Liberation Serif", serif;
+  font-weight: 700;
+  color: #2b2723;
+}
+html[data-theme="c"] h1 { font-size: 2rem; }
+html[data-theme="c"] .banner {
+  background: #6e2430;
+  color: #fffaf6;
+}
+html[data-theme="c"] section {
+  background: #fffaf6;
+  border: 1px solid #cbbba8;
+  padding: 28px;
+  margin: 28px 0;
+}
+html[data-theme="c"] button {
+  color: #fffaf6;
+  background: #6e2430;
+  border: 1px solid #6e2430;
+}
+html[data-theme="c"] button:disabled {
+  color: #5c534c;
+  background: #efe6da;
+  border-color: #b7a898;
+}
+html[data-theme="c"] input,
+html[data-theme="c"] textarea,
+html[data-theme="c"] pre {
+  color: #2b2723;
+  background: #fffaf6;
+  border-color: #8d7d6c;
+}
+html[data-theme="c"] .muted { color: #4e463f; }
+html[data-theme="c"] button:focus,
+html[data-theme="c"] input:focus,
+html[data-theme="c"] textarea:focus,
+html[data-theme="c"] a:focus,
+html[data-theme="c"] .page-stage:focus {
+  outline: 3px solid #6e2430;
+  outline-offset: 2px;
+}
+
+html[data-theme="d"] {
+  color: #f3f1ea;
+  background: #1b1e22;
+  font-family: "Inter", "Segoe UI", sans-serif;
+  font-size: 16px;
+}
+html[data-theme="d"] body { background: #1b1e22; }
+html[data-theme="d"] h1,
+html[data-theme="d"] h2 { color: #f3f1ea; }
+html[data-theme="d"] .banner {
+  background: #111315;
+  color: #f3f1ea;
+  border: 1px solid #f0b429;
+}
+html[data-theme="d"] section {
+  background: #24282e;
+  border: 1px solid #6d737c;
+}
+html[data-theme="d"] button {
+  color: #1b1e22;
+  background: #f0b429;
+  border: 1px solid #f0b429;
+}
+html[data-theme="d"] button:disabled {
+  color: #d5d1c8;
+  background: #3a4048;
+  border-color: #6d737c;
+}
+html[data-theme="d"] input,
+html[data-theme="d"] textarea,
+html[data-theme="d"] pre,
+html[data-theme="d"] .drop,
+html[data-theme="d"] .page-view {
+  color: #f3f1ea;
+  background: #1b1e22;
+  border-color: #8b929c;
+}
+html[data-theme="d"] .muted { color: #d5d1c8; }
+html[data-theme="d"] #status,
+html[data-theme="d"] #estimate,
+html[data-theme="d"] .page-table td:nth-child(2) {
+  font-family: "IBM Plex Mono", "Liberation Mono", monospace;
+}
+html[data-theme="d"] button:focus,
+html[data-theme="d"] input:focus,
+html[data-theme="d"] textarea:focus,
+html[data-theme="d"] a:focus,
+html[data-theme="d"] .page-stage:focus {
+  outline: 3px solid #f0b429;
+  outline-offset: 2px;
+}

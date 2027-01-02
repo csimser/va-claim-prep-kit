@@ -422,6 +422,13 @@ function render(): void {
     <a class="skip" href="#records">Skip to records</a>
     <p class="banner">Browser app. PDFs stay on this computer.</p>
     <p class="muted">Open the downloaded HTML file directly, or open the hosted page once and install it from the browser menu. After that, redaction and OCR work without a network. Analysis still needs a connection to api.anthropic.com.</p>
+    <ol class="steps">
+      <li>1. Read this first</li>
+      <li>2. Identifiers to redact</li>
+      <li>3. Records</li>
+      <li>4. Check every page</li>
+      <li>5. Analysis</li>
+    </ol>
     <h1>VA Claim Prep Kit</h1>
     <p>This page redacts record PDFs in your browser. The files stay on this computer.</p>
     <p><strong>Veterans Crisis Line: 988, then press 1.</strong></p>
@@ -485,6 +492,7 @@ function render(): void {
         <button id="next" ${state.current >= pages.length - 1 ? "disabled" : ""}>Next page</button>
         <button id="download">Download this redacted PDF</button>
       ` : "<p>No redacted pages yet.</p>"}
+      ${pages.length ? `<table class="page-table"><thead><tr><th>File</th><th>Page</th><th>Checked</th></tr></thead><tbody>${pages.map((page) => `<tr><td>${escapeAttr(page.file.name)}</td><td>${page.pageIndex + 1} of ${page.file.pageCount}</td><td>${state.checked.has(pageKey(page.file.id, page.pageIndex)) ? "Yes" : "No"}</td></tr>`).join("")}</tbody></table>` : ""}
     </section>
     <section>
       <h2>Rating schedule</h2>

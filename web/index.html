@@ -8,6 +8,12 @@
     <link rel="icon" href="/icon-192.png">
     <meta name="theme-color" content="#1c1915">
     <link rel="stylesheet" href="/src/ui/styles.css">
+    <script>
+      const theme = new URLSearchParams(location.search).get("theme");
+      if (theme === "a" || theme === "b" || theme === "c" || theme === "d") {
+        document.documentElement.dataset.theme = theme;
+      }
+    </script>
   </head>
   <body>
     <main id="app"></main>
