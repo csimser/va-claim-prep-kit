@@ -40,7 +40,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  if (url.hostname === "api.anthropic.com") return;
+  if (url.hostname === "api.anthropic.com" || url.hostname === "api.openai.com" || url.hostname === "openrouter.ai") return;
   if (event.request.method !== "GET") return;
   if (url.origin !== self.location.origin) return;
   event.respondWith(

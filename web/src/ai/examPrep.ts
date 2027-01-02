@@ -1,4 +1,5 @@
-import { buildMessagesRequest, type MessagesClient } from "./client";
+import { buildProviderRequest, type MessagesClient } from "./client";
+import type { ProviderId } from "./providers";
 
 export const EXAM_PREP_SYSTEM = `You help the user prepare for VA Compensation and Pension exams.
 
@@ -44,10 +45,12 @@ export async function startExamPrep(
   client: MessagesClient,
   apiKey: string,
   claimAnalysis: string,
+  provider: ProviderId = "anthropic",
+  model = "",
 ): Promise<string> {
   if (!claimAnalysis.trim()) throw new Error("exam prep needs a completed claim analysis");
   const response = await client.create(
-    buildMessagesRequest(apiKey, EXAM_PREP_SYSTEM, examPrepStartPrompt(claimAnalysis)),
+    buildProviderRequest(provider, apiKey, model, EXAM_PREP_SYSTEM, examPrepStartPrompt(claimAnalysis)),
   );
   return response.text;
 }
@@ -58,9 +61,11 @@ export async function continueExamPrep(
   claimAnalysis: string,
   prior: string,
   answer: string,
+  provider: ProviderId = "anthropic",
+  model = "",
 ): Promise<string> {
   const response = await client.create(
-    buildMessagesRequest(apiKey, EXAM_PREP_SYSTEM, examPrepAnswerPrompt(claimAnalysis, prior, answer)),
+    buildProviderRequest(provider, apiKey, model, EXAM_PREP_SYSTEM, examPrepAnswerPrompt(claimAnalysis, prior, answer)),
   );
   return response.text;
 }

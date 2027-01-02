@@ -20,6 +20,6 @@ describe("exam prep", () => {
     expect(text).toContain("flare-ups");
     expect(client.log[0].url).toBe("https://api.anthropic.com/v1/messages");
     expect(JSON.stringify(client.log[0].body)).toContain("Knee strain documented");
-    expect(client.log[0].body.system).toContain("worst days, not your best days");
+    expect((client.log[0].body as { system: string }).system).toContain("worst days, not your best days");
   });
 });

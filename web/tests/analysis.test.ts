@@ -33,9 +33,12 @@ describe("analysis gates", () => {
     expect(keyIsPersisted()).toBe(true);
   });
 
-  it("allows only api.anthropic.com", () => {
+  it("allows only the three analysis hosts", () => {
     expect(() => assertAllowedUrl("https://api.anthropic.com/v1/messages")).not.toThrow();
+    expect(() => assertAllowedUrl("https://api.openai.com/v1/chat/completions")).not.toThrow();
+    expect(() => assertAllowedUrl("https://openrouter.ai/api/v1/chat/completions")).not.toThrow();
     expect(() => assertAllowedUrl("https://example.com/v1/messages")).toThrow();
+    expect(() => assertAllowedUrl("https://openrouter.ai.example.com/api")).toThrow();
   });
 
   it("shows a cost estimate before any call", () => {
@@ -65,7 +68,7 @@ describe("analysis gates", () => {
     expect(client.log).toHaveLength(2);
     for (const request of client.log) {
       expect(request.url).toBe("https://api.anthropic.com/v1/messages");
-      expect(request.body.model).toBe("claude-sonnet-5-6");
+      expect((request.body as { model: string }).model).toBe("claude-sonnet-5-6");
       const payload = JSON.stringify(request.body);
       expect(payload).not.toContain("Testerman");
       expect(payload).not.toContain("123-45-6789");
