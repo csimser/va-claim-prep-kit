@@ -69,12 +69,16 @@ try {
     uploadThroughput: 0,
   });
   await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#start");
+  await page.click("#start");
   await page.waitForSelector("#understand");
 
   await page.$eval("#understand", (el) => {
     el.value = "I UNDERSTAND";
     el.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  await page.click("#continue");
+  await page.waitForSelector("#last");
   const values = {
     last: "Testerman",
     first: "Quinlan",
@@ -92,6 +96,7 @@ try {
       el.value = v;
     }, value);
   }
+  await page.goto("http://127.0.0.1:4191/#/kit/redact", { waitUntil: "domcontentloaded" });
   const input = await page.$("#picker");
   await input.uploadFile(fixture);
   await page.waitForFunction(() => document.body.innerText.includes("1 file selected"));

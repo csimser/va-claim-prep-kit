@@ -66,6 +66,9 @@ const state = {
   examAnswer: "",
   extraTerms: [] as string[],
   draftBox: null as ManualBox | null,
+  view: "landing" as "landing" | "disclaimer" | "kit",
+  kitStep: "identifiers" as "identifiers" | "redact" | "review" | "download" | "analysis",
+  estimate: null as { inputTokens: number; outputTokens: number; dollars: number } | null,
   identifiers: {
     last: "",
     first: "",
@@ -236,6 +239,8 @@ async function runRedaction(): Promise<void> {
     state.checked = new Set();
     state.current = 0;
     refreshEstimate();
+    state.kitStep = "review";
+    location.hash = "#/kit/review";
     state.message = "Redaction finished. Open every page and mark it checked.";
   } catch (error) {
     state.message = error instanceof Error ? error.message : String(error);
@@ -412,133 +417,294 @@ function download(file: OutputFile): void {
   URL.revokeObjectURL(url);
 }
 
+function disclaimerAccepted(): boolean {
+  try {
+    return sessionStorage.getItem("claim-prep-understood") === "1";
+  } catch {
+    return state.understood;
+  }
+}
+
+function applyRoute(): void {
+  const hash = location.hash.replace(/^#/, "") || "/";
+  if (hash.startsWith("/kit")) {
+    if (!disclaimerAccepted()) {
+      state.view = "disclaimer";
+      if (location.hash !== "#/disclaimer") location.hash = "#/disclaimer";
+      return;
+    }
+    state.view = "kit";
+    const step = hash.split("/")[2];
+    if (step === "identifiers" || step === "redact" || step === "review" || step === "download" || step === "analysis") {
+      state.kitStep = step;
+    }
+    return;
+  }
+  state.view = hash === "/disclaimer" ? "disclaimer" : "landing";
+}
+
+function stepClass(id: typeof state.kitStep, unlocked: boolean): string {
+  if (id === "analysis" && !unlocked) return "locked";
+  if ((id === "review" || id === "download") && state.outputs.length === 0) return "locked";
+  if (state.kitStep === id) return "current";
+  const order = ["identifiers", "redact", "review", "download", "analysis"];
+  return order.indexOf(id) < order.indexOf(state.kitStep) ? "done" : "";
+}
+
+function footerBar(): string {
+  return `
+    <footer class="site-footer">
+      <p>Not affiliated with VA. Not legal advice. Not medical advice.</p>
+      <p><strong>Veterans Crisis Line: 988, then press 1.</strong></p>
+    </footer>
+  `;
+}
+
+function headerBar(): string {
+  return `
+    <header class="site-header">
+      <p class="wordmark">VA Claim Prep Kit</p>
+      <p class="header-note">Not affiliated with VA</p>
+    </header>
+    <p class="crisis-bar"><strong>Veterans Crisis Line: 988, then press 1.</strong></p>
+  `;
+}
+
 function render(): void {
   const scrollY = window.scrollY;
   captureForm();
+  applyRoute();
   const pages = flatPages();
   const unlocked = analysisUnlocked(allPages(), state.checked);
   const current = pages[state.current];
   const root = $(`
-    <a class="skip" href="#records">Skip to records</a>
-    <p class="banner">Browser app. PDFs stay on this computer.</p>
-    <p class="muted">Open the downloaded HTML file directly, or open the hosted page once and install it from the browser menu. After that, redaction and OCR work without a network. Analysis still needs a connection to api.anthropic.com.</p>
-    <h1>VA Claim Prep Kit</h1>
-    <p>This page redacts record PDFs in your browser. The files stay on this computer.</p>
-    <p><strong>Veterans Crisis Line: 988, then press 1.</strong></p>
+    ${headerBar()}
+    ${state.view === "landing" ? landingView() : ""}
+    ${state.view === "disclaimer" ? disclaimerView() : ""}
+    ${state.view === "kit" ? kitView(pages, current, unlocked) : ""}
+    ${footerBar()}
+  `);
+  bindView(root, pages, current);
+  window.scrollTo(0, scrollY);
+}
+
+function landingView(): string {
+  return `
+    <section class="landing">
+      <h1>VA Claim Prep Kit</h1>
+      <p>This kit redacts personal identifiers from VA claim records in the browser, lets you check every page, and can optionally prepare a claim analysis and C&P exam notes with your own Anthropic key.</p>
+      <p>I built this after going through the claim process myself. I'm sharing it so the next person has an easier start.</p>
+      <h2>How it works</h2>
+      <ol class="how">
+        <li><strong>Redact.</strong> Remove identifiers from the record PDFs on this computer.</li>
+        <li><strong>Review every page.</strong> Open each output page and mark it checked.</li>
+        <li><strong>Analyze, optional.</strong> Use your own Anthropic key if you want a claim analysis.</li>
+      </ol>
+      <h2>Privacy</h2>
+      <p>The files stay on this computer. They are not uploaded by this page. If you choose analysis, only redacted text is sent to Anthropic.</p>
+      <p><a class="button primary" id="start" href="#/disclaimer">Start</a></p>
+      <p class="secondary-links">
+        <a href="https://github.com/csimser/va-claim-prep-kit/releases/latest">Download the offline file</a>
+        <a href="https://github.com/csimser/va-claim-prep-kit">Source on GitHub</a>
+      </p>
+    </section>
+  `;
+}
+
+function disclaimerView(): string {
+  return `
     <section>
-      <h2>Read this first</h2>
+      <h1>Read this first</h1>
       <p>Redaction can miss handwriting, poor scans, stamps, and barcodes. It does not guarantee that every identifier is gone. This tool is not a VSO and does not guarantee any rating or outcome.</p>
       <p class="warning">Open every output page before you share or upload a file.</p>
       <p>If you later run analysis, only redacted text is sent to Anthropic. The original PDFs are not uploaded by this page.</p>
+      <p>This kit is not legal advice and not medical advice. It is not affiliated with the Department of Veterans Affairs.</p>
+      <p><strong>Veterans Crisis Line: 988, then press 1.</strong></p>
       <label>Type I UNDERSTAND to continue <input id="understand" type="text" value="${escapeAttr(state.understandText)}" autocomplete="off"></label>
+      <p><button class="primary" id="continue" ${state.understood ? "" : "disabled"}>Continue</button></p>
+      <p><a href="#/">Back</a></p>
     </section>
-    <section>
-      <h2>Identifiers to redact</h2>
-      <p class="muted">These values stay in memory for this session. They are not written to disk.</p>
-      <label>Last name <input id="last" type="text" value="${escapeAttr(state.identifiers.last)}"></label>
-      <label>First name <input id="first" type="text" value="${escapeAttr(state.identifiers.first)}"></label>
-      <label>Middle name <input id="middle" type="text" value="${escapeAttr(state.identifiers.middle)}"></label>
-      <label>Date of birth <input id="dob" type="text" placeholder="MM/DD/YYYY" value="${escapeAttr(state.identifiers.dob)}"></label>
-      <label>SSN <input id="ssn" type="password" value="${escapeAttr(state.identifiers.ssn)}"></label>
-      <label>DOD ID <input id="edipi" type="text" value="${escapeAttr(state.identifiers.edipi)}"></label>
-      <label>Street <input id="street" type="text" value="${escapeAttr(state.identifiers.street)}"></label>
-      <label>City <input id="city" type="text" value="${escapeAttr(state.identifiers.city)}"></label>
-      <label>State <input id="state" type="text" value="${escapeAttr(state.identifiers.state)}"></label>
-      <label>ZIP <input id="zip" type="text" value="${escapeAttr(state.identifiers.zip)}"></label>
-    </section>
-    <section id="records">
-      <h2>Records</h2>
-      <div class="drop" id="drop">
-        <p>Drop PDF files here, or choose files.</p>
-        <input id="picker" type="file" accept="application/pdf" multiple>
-      </div>
-      <p>${state.files.length === 1 ? "1 file selected." : `${state.files.length} files selected.`}</p>
-      ${state.files.length ? `<ul class="file-list">${state.files.map((file) => `<li>${escapeAttr(file.name)}</li>`).join("")}</ul>` : ""}
-      ${state.pendingCommonWord ? `<p class="warning">${escapeAttr(state.pendingCommonWord)} is also an ordinary word. Choose how to match it.</p>
-        <button id="cw-all">Redact every occurrence</button>
-        <button id="cw-cap">Redact only capitalized occurrences</button>
-        <button id="cw-skip">Skip this name part</button>` : ""}
-      <button id="redact" ${!state.understood || state.files.length === 0 || state.busy ? "disabled" : ""}>Redact</button>
-      <p id="status">${escapeAttr(state.message)}</p>
-    </section>
-    <section>
-      <h2>Check every page</h2>
-      ${current ? `
-        <p>${escapeAttr(current.file.name)}, page ${current.pageIndex + 1} of ${current.file.pageCount}</p>
-        <div class="page-view">
-          <div class="page-stage" id="page-stage" tabindex="0" style="width:${Math.round(state.zoom * 100)}%">
-            <img alt="Redacted page" draggable="false" src="${current.file.pageImages[current.pageIndex]}">
-            ${current.file.manual[current.pageIndex].map((box) => `<span class="manual-box" style="left:${box.x * 100}%;top:${box.y * 100}%;width:${box.w * 100}%;height:${box.h * 100}%"></span>`).join("")}
-            ${state.draftBox ? `<span class="manual-box draft" style="left:${state.draftBox.x * 100}%;top:${state.draftBox.y * 100}%;width:${state.draftBox.w * 100}%;height:${state.draftBox.h * 100}%"></span>` : ""}
-          </div>
-        </div>
-        <p class="muted">Drag on the page to cover a miss, or focus the page and use the arrow keys. Shift plus arrows resizes the box. Enter adds it. Escape clears the draft.</p>
-        <button id="add-box" ${state.draftBox ? "" : "disabled"}>Add black box</button>
-        <button id="undo-box" ${current.file.manual[current.pageIndex].length ? "" : "disabled"}>Undo last box</button>
-        ${current.file.manual[current.pageIndex].length ? `<ul class="box-list">${current.file.manual[current.pageIndex].map((_, index) => `<li>Box ${index + 1} <button class="remove-box" data-index="${index}">Remove</button></li>`).join("")}</ul>` : "<p>No manual boxes on this page.</p>"}
-        <label>Missed term <input id="extra-term" type="text"></label>
-        <button id="redact-everywhere">Redact this everywhere</button>
-        <button id="zoom-out">Zoom out</button>
-        <button id="zoom-in">Zoom in</button>
-        <label><input type="checkbox" id="checked" ${state.checked.has(pageKey(current.file.id, current.pageIndex)) ? "checked" : ""}> I checked this page</label>
-        <button id="prev" ${state.current === 0 ? "disabled" : ""}>Previous page</button>
-        <button id="next" ${state.current >= pages.length - 1 ? "disabled" : ""}>Next page</button>
-        <button id="download">Download this redacted PDF</button>
-      ` : "<p>No redacted pages yet.</p>"}
-    </section>
-    <section>
-      <h2>Rating schedule</h2>
-      <p id="rules-date">${state.rules ? `Snapshot issue date: ${state.rules.issueDate}. ${state.rules.sectionCount} sections.` : "Loading the bundled rating schedule."}</p>
-      <p class="muted">This is a dated snapshot. The current text at ecfr.gov governs a filing. There is no refresh button in this build.</p>
-      <label>Section or diagnostic code <input id="rules-query" type="text" value="${escapeAttr(state.rulesQuery)}"></label>
-      <button id="rules-search">Look up</button>
-      <pre id="rules-result">${escapeAttr(state.rulesResult)}</pre>
-    </section>
-    <section>
-      <h2>Analysis</h2>
-      <p>${unlocked ? "Every page is marked checked." : "Analysis stays locked until every output page is marked checked."}</p>
-      <p>This build can send redacted text to Anthropic. Original PDFs are not sent. No request is made until you confirm the cost estimate. A live Anthropic call has not been tested in this preview.</p>
-      <label>Anthropic API key <input id="api-key" type="password" value="${escapeAttr(state.apiKey)}"></label>
-      <label><input type="checkbox" id="persist-key" ${state.persistKey ? "checked" : ""}> Store the key on this computer</label>
-      <p class="muted">The key stays in memory unless you check that box. Anyone who can use this browser profile can read a stored key.</p>
-      <label>MY CONTEXT, no identifiers <textarea id="context">${escapeAttr(state.context)}</textarea></label>
-      <p id="estimate">${escapeAttr(state.estimateText || "Cost estimate appears after redaction.")}</p>
-      <button id="analyze" ${unlocked ? "" : "disabled"}>Start analysis</button>
-      <button id="next-batch" ${unlocked && state.analysis ? "" : "disabled"}>Process next batch</button>
-      <button id="download-analysis" ${state.analysis?.claimAnalysis ? "" : "disabled"}>Download claim analysis</button>
-      <pre id="analysis-result">${escapeAttr(state.inventory || state.analysis?.claimAnalysis || "")}</pre>
-    </section>
-    <section>
-      <h2>Exam prep</h2>
-      <p>Exam prep needs a completed claim analysis. Describe your worst days, not your best days.</p>
-      <button id="exam-start" ${state.analysis?.claimAnalysis ? "" : "disabled"}>Start exam prep</button>
-      <label>Your answer <textarea id="exam-answer">${escapeAttr(state.examAnswer)}</textarea></label>
-      <button id="exam-continue" ${state.examPrep ? "" : "disabled"}>Send answer</button>
-      <pre id="exam-result">${escapeAttr(state.examPrep)}</pre>
-    </section>
-    <section>
-      <h2>Claude Code export</h2>
-      <p>The zip contains redacted PDFs and notes only. Original files are not included.</p>
-      <button id="export-zip" ${state.outputs.length ? "" : "disabled"}>Download Claude Code zip</button>
-    </section>
-  `);
+  `;
+}
 
-  const understand = root.querySelector("#understand") as HTMLInputElement;
-  understand.addEventListener("input", () => {
+function kitView(
+  pages: Array<{ file: OutputFile; pageIndex: number }>,
+  current: { file: OutputFile; pageIndex: number } | undefined,
+  unlocked: boolean,
+): string {
+  const steps: Array<[typeof state.kitStep, string]> = [
+    ["identifiers", "Identifiers"],
+    ["redact", "Redact"],
+    ["review", "Review pages"],
+    ["download", "Download"],
+    ["analysis", "Analysis"],
+  ];
+  return `
+    <ol class="steps">
+      ${steps.map(([id, label], index) => `<li class="${stepClass(id, unlocked)}"><a href="#/kit/${id}">${index + 1}. ${label}</a></li>`).join("")}
+    </ol>
+    <p id="status" class="${state.message ? "status" : ""}">${escapeAttr(state.message)}</p>
+    ${state.kitStep === "identifiers" ? `
+      <section>
+        <h1>Identifiers to redact</h1>
+        <p class="muted">These values stay in memory for this session. They are not written to disk.</p>
+        <div class="form-grid">
+          <label>Last name <input id="last" type="text" value="${escapeAttr(state.identifiers.last)}"></label>
+          <label>First name <input id="first" type="text" value="${escapeAttr(state.identifiers.first)}"></label>
+          <label>Middle name <input id="middle" type="text" value="${escapeAttr(state.identifiers.middle)}"></label>
+          <label>Date of birth <input id="dob" type="text" placeholder="MM/DD/YYYY" value="${escapeAttr(state.identifiers.dob)}"></label>
+          <label>SSN <input id="ssn" type="password" value="${escapeAttr(state.identifiers.ssn)}"></label>
+          <label>DOD ID <input id="edipi" type="text" value="${escapeAttr(state.identifiers.edipi)}"></label>
+          <label>Street <input id="street" type="text" value="${escapeAttr(state.identifiers.street)}"></label>
+          <label>City <input id="city" type="text" value="${escapeAttr(state.identifiers.city)}"></label>
+          <label>State <input id="state" type="text" value="${escapeAttr(state.identifiers.state)}"></label>
+          <label>ZIP <input id="zip" type="text" value="${escapeAttr(state.identifiers.zip)}"></label>
+        </div>
+        <p><a class="button primary" href="#/kit/redact">Continue</a></p>
+      </section>
+    ` : ""}
+    ${state.kitStep === "redact" ? `
+      <section id="records">
+        <h1>Redact</h1>
+        <div class="drop" id="drop">
+          <p>Drop PDF files here, or choose files.</p>
+          <input id="picker" type="file" accept="application/pdf" multiple>
+        </div>
+        <p>${state.files.length === 0 ? "No PDF files selected." : state.files.length === 1 ? "1 file selected." : `${state.files.length} files selected.`}</p>
+        ${state.files.length ? `<ul class="file-list">${state.files.map((file) => `<li>${escapeAttr(file.name)}</li>`).join("")}</ul>` : ""}
+        ${state.pendingCommonWord ? `<p class="warning">${escapeAttr(state.pendingCommonWord)} is also an ordinary word. Choose how to match it.</p>
+          <button id="cw-all">Redact every occurrence</button>
+          <button id="cw-cap">Redact only capitalized occurrences</button>
+          <button id="cw-skip">Skip this name part</button>` : ""}
+        <button class="primary" id="redact" ${!state.understood || state.files.length === 0 || state.busy ? "disabled" : ""}>Redact</button>
+      </section>
+    ` : ""}
+    ${state.kitStep === "review" ? `
+      <section>
+        <h1>Review pages</h1>
+        ${current ? `
+          <div class="review-layout">
+            <ol class="page-list">
+              ${pages.map((page, index) => {
+                const checked = state.checked.has(pageKey(page.file.id, page.pageIndex));
+                const changed = page.file.manual[page.pageIndex].length > 0 && !checked;
+                const label = checked ? "Checked" : changed ? "Changed" : "Unchecked";
+                return `<li class="${index === state.current ? "current" : ""} ${checked ? "checked" : "unchecked"}"><button class="quiet page-pick" data-index="${index}">${escapeAttr(page.file.name)}, page ${page.pageIndex + 1}. ${label}</button></li>`;
+              }).join("")}
+            </ol>
+            <div>
+              <p>${escapeAttr(current.file.name)}, page ${current.pageIndex + 1} of ${current.file.pageCount}</p>
+              <label class="confirm"><input type="checkbox" id="checked" ${state.checked.has(pageKey(current.file.id, current.pageIndex)) ? "checked" : ""}> I checked this page</label>
+              <div class="toolbar">
+                <button id="add-box" ${state.draftBox ? "" : "disabled"}>Add black box</button>
+                <button id="undo-box" ${current.file.manual[current.pageIndex].length ? "" : "disabled"}>Undo last box</button>
+                <button id="zoom-out">Zoom out</button>
+                <button id="zoom-in">Zoom in</button>
+              </div>
+              ${current.file.manual[current.pageIndex].length ? `<ul class="box-list">${current.file.manual[current.pageIndex].map((_, index) => `<li>Box ${index + 1} <button class="remove-box quiet" data-index="${index}">Remove</button></li>`).join("")}</ul>` : "<p>No manual boxes on this page.</p>"}
+              <label>Missed term <input id="extra-term" type="text"></label>
+              <button id="redact-everywhere">Redact this everywhere</button>
+              <div class="page-view">
+                <div class="page-stage" id="page-stage" tabindex="0" style="width:${Math.round(state.zoom * 100)}%">
+                  <img alt="Redacted page" draggable="false" src="${current.file.pageImages[current.pageIndex]}">
+                  ${current.file.manual[current.pageIndex].map((box) => `<span class="manual-box" style="left:${box.x * 100}%;top:${box.y * 100}%;width:${box.w * 100}%;height:${box.h * 100}%"></span>`).join("")}
+                  ${state.draftBox ? `<span class="manual-box draft" style="left:${state.draftBox.x * 100}%;top:${state.draftBox.y * 100}%;width:${state.draftBox.w * 100}%;height:${state.draftBox.h * 100}%"></span>` : ""}
+                </div>
+              </div>
+              <p class="muted">Drag on the page to cover a miss, or focus the page and use the arrow keys. Shift plus arrows resizes the box. Enter adds it. Escape clears the draft.</p>
+              <button class="quiet" id="prev" ${state.current === 0 ? "disabled" : ""}>Previous page</button>
+              <button class="quiet" id="next" ${state.current >= pages.length - 1 ? "disabled" : ""}>Next page</button>
+            </div>
+          </div>
+        ` : "<p>No redacted pages yet.</p>"}
+      </section>
+    ` : ""}
+    ${state.kitStep === "download" ? `
+      <section>
+        <h1>Download</h1>
+        ${state.outputs.length ? `
+          <p>Download the redacted PDF for the page you last reviewed, or download the Claude Code zip.</p>
+          <button class="primary" id="download">Download this redacted PDF</button>
+          <button id="export-zip">Download Claude Code zip</button>
+          <p class="muted">The zip contains redacted PDFs and notes only. Original files are not included.</p>
+        ` : "<p>No redacted pages yet.</p>"}
+      </section>
+    ` : ""}
+    ${state.kitStep === "analysis" ? `
+      <section>
+        <h1>Analysis</h1>
+        <p>${unlocked ? "Every page is marked checked." : "Analysis stays locked until every output page is marked checked."}</p>
+        <p>This build can send redacted text to Anthropic. Original PDFs are not sent. No request is made until you confirm the cost estimate. A live Anthropic call has not been tested in this preview.</p>
+        <label>Anthropic API key <input id="api-key" type="password" value="${escapeAttr(state.apiKey)}"></label>
+        <label><input type="checkbox" id="persist-key" ${state.persistKey ? "checked" : ""}> Store the key on this computer</label>
+        <p class="muted">The key stays in memory unless you check that box. Anyone who can use this browser profile can read a stored key.</p>
+        <label>MY CONTEXT, no identifiers <textarea id="context">${escapeAttr(state.context)}</textarea></label>
+        ${state.estimate ? `
+          <table class="estimate-table">
+            <tbody>
+              <tr><th>Model</th><td>${escapeAttr(DEFAULT_MODEL)}</td></tr>
+              <tr><th>Input tokens</th><td>${state.estimate.inputTokens}</td></tr>
+              <tr><th>Output tokens</th><td>${state.estimate.outputTokens}</td></tr>
+              <tr><th>Estimated cost</th><td>$${state.estimate.dollars.toFixed(2)}</td></tr>
+            </tbody>
+          </table>
+          <p>This is an estimate, not a quote. The real bill is whatever Anthropic charges.</p>
+        ` : `<p id="estimate">Cost estimate appears after redaction.</p>`}
+        <button class="primary" id="analyze" ${unlocked ? "" : "disabled"}>Start analysis</button>
+        <button id="next-batch" ${unlocked && state.analysis ? "" : "disabled"}>Process next batch</button>
+        <button id="download-analysis" ${state.analysis?.claimAnalysis ? "" : "disabled"}>Download claim analysis</button>
+        <pre id="analysis-result">${escapeAttr(state.inventory || state.analysis?.claimAnalysis || "")}</pre>
+      </section>
+      <section>
+        <h2>Exam prep</h2>
+        <p>Exam prep needs a completed claim analysis. Describe your worst days, not your best days.</p>
+        <button id="exam-start" ${state.analysis?.claimAnalysis ? "" : "disabled"}>Start exam prep</button>
+        <label>Your answer <textarea id="exam-answer">${escapeAttr(state.examAnswer)}</textarea></label>
+        <button id="exam-continue" ${state.examPrep ? "" : "disabled"}>Send answer</button>
+        <pre id="exam-result">${escapeAttr(state.examPrep)}</pre>
+      </section>
+      <section>
+        <h2>Rating schedule</h2>
+        <p id="rules-date">${state.rules ? `Snapshot issue date: ${state.rules.issueDate}. ${state.rules.sectionCount} sections.` : "Loading the bundled rating schedule."}</p>
+        <p class="muted">This is a dated snapshot. The current text at ecfr.gov governs a filing. There is no refresh button in this build.</p>
+        <label>Section or diagnostic code <input id="rules-query" type="text" value="${escapeAttr(state.rulesQuery)}"></label>
+        <button id="rules-search">Look up</button>
+        <pre id="rules-result">${escapeAttr(state.rulesResult)}</pre>
+      </section>
+    ` : ""}
+  `;
+}
+
+function bindView(
+  root: HTMLElement,
+  pages: Array<{ file: OutputFile; pageIndex: number }>,
+  current: { file: OutputFile; pageIndex: number } | undefined,
+): void {
+  const understand = root.querySelector("#understand") as HTMLInputElement | null;
+  understand?.addEventListener("input", () => {
     state.understandText = understand.value;
     state.understood = understand.value.trim() === "I UNDERSTAND";
-    const redact = root.querySelector("#redact") as HTMLButtonElement | null;
-    if (redact) redact.disabled = !state.understood || state.files.length === 0 || state.busy;
+    const cont = root.querySelector("#continue") as HTMLButtonElement | null;
+    if (cont) cont.disabled = !state.understood;
+  });
+  root.querySelector("#continue")?.addEventListener("click", () => {
+    if (!state.understood) return;
+    try {
+      sessionStorage.setItem("claim-prep-understood", "1");
+    } catch {
+      // The in-memory flag still allows this session to continue.
+    }
+    location.hash = "#/kit/identifiers";
   });
 
-  const picker = root.querySelector("#picker") as HTMLInputElement;
-  picker.addEventListener("change", () => {
+  const picker = root.querySelector("#picker") as HTMLInputElement | null;
+  picker?.addEventListener("change", () => {
     state.files = Array.from(picker.files ?? []);
     render();
   });
-  const drop = root.querySelector("#drop") as HTMLElement;
-  drop.addEventListener("dragover", (event) => event.preventDefault());
-  drop.addEventListener("drop", (event) => {
+  const drop = root.querySelector("#drop") as HTMLElement | null;
+  drop?.addEventListener("dragover", (event) => event.preventDefault());
+  drop?.addEventListener("drop", (event) => {
     event.preventDefault();
     state.files = Array.from(event.dataTransfer?.files ?? []).filter((file) => file.name.toLowerCase().endsWith(".pdf"));
     render();
@@ -572,6 +738,12 @@ function render(): void {
   root.querySelector("#zoom-out")?.addEventListener("click", () => {
     state.zoom = Math.max(0.5, state.zoom - 0.25);
     render();
+  });
+  root.querySelectorAll(".page-pick").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.current = Number((button as HTMLElement).dataset.index);
+      render();
+    });
   });
 
   root.querySelector("#export-zip")?.addEventListener("click", () => {
@@ -616,7 +788,6 @@ function render(): void {
     a.click();
     URL.revokeObjectURL(url);
   });
-
   root.querySelector("#rules-search")?.addEventListener("click", () => {
     const input = root.querySelector("#rules-query") as HTMLInputElement | null;
     state.rulesQuery = input ? input.value.trim() : "";
@@ -624,8 +795,8 @@ function render(): void {
   });
 
   if (current) {
-    const box = root.querySelector("#checked") as HTMLInputElement;
-    box.addEventListener("change", () => {
+    const box = root.querySelector("#checked") as HTMLInputElement | null;
+    box?.addEventListener("change", () => {
       const key = pageKey(current.file.id, current.pageIndex);
       if (box.checked) state.checked.add(key);
       else state.checked.delete(key);
@@ -658,7 +829,6 @@ function render(): void {
       void redactEverywhere();
     });
   }
-  window.scrollTo(0, scrollY);
 }
 
 function bindPageDrawing(root: HTMLElement): void {
@@ -763,10 +933,12 @@ function captureAnalysisForm(): void {
 function refreshEstimate(): void {
   const text = state.outputs.map((file) => file.redactedText).join("\n");
   if (!text) {
+    state.estimate = null;
     state.estimateText = "Cost estimate appears after redaction.";
     return;
   }
   const estimate = estimateAnalysisCost(text, Math.max(state.outputs.length, 1));
+  state.estimate = estimate;
   state.estimateText = `Model ${DEFAULT_MODEL}. Estimated input tokens: ${estimate.inputTokens}. Estimated output tokens: ${estimate.outputTokens}. Estimated cost: $${estimate.dollars.toFixed(2)}. The real bill is whatever Anthropic charges.`;
 }
 
@@ -866,6 +1038,7 @@ async function sendExamAnswer(): Promise<void> {
 }
 
 async function start(): Promise<void> {
+  window.addEventListener("hashchange", () => render());
   if ("serviceWorker" in navigator) {
     try {
       await navigator.serviceWorker.register("/sw.js");
