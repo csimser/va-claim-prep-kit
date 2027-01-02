@@ -21,7 +21,10 @@ import {
   RATING_SOURCE_NOTE,
   RECENT_RECORD_NOTE,
   ratedContext,
-  reviewRatedConditions,
+  buildIncreaseReview,
+  formatIncreaseReview,
+  renderIncreaseReview,
+  type IncreaseReview,
   type RatedCondition,
 } from "../ai/increaseReview";
 import { continueExamPrep, startExamPrep } from "../ai/examPrep";
@@ -72,7 +75,7 @@ const state = {
   context: "",
   ratedAnswer: "" as "" | "yes" | "no",
   ratedConditions: [] as RatedCondition[],
-  increaseReport: "",
+  increaseReview: null as IncreaseReview | null,
   analysis: null as AnalysisState | null,
   inventory: "",
   estimateText: "",
@@ -535,7 +538,7 @@ function landingView(): string {
       <div class="hero">
         <div class="hero-copy">
           <h1>Redact claim records on this computer</h1>
-          <p>This kit removes personal identifiers from VA claim PDFs, lets you check every page, and can prepare a claim analysis and C&amp;P exam notes with your own Anthropic key.</p>
+          <p>This kit removes personal identifiers from VA claim PDFs, lets you check every page, and can prepare a claim analysis and C&amp;P exam notes with your own AI provider key (Anthropic, OpenAI, or OpenRouter).</p>
           <p>I built this after going through the claim process myself. I'm sharing it so the next person has an easier start.</p>
         </div>
         <div class="hero-side">
@@ -564,12 +567,12 @@ function landingView(): string {
         <li>
           <span class="how-num">3</span>
           <strong>Analyze, optional</strong>
-          <span>Use your own Anthropic key if you want a claim analysis.</span>
+          <span>Use your own AI provider key (Anthropic, OpenAI, or OpenRouter) if you want a claim analysis.</span>
         </li>
       </ol>
       <div class="privacy">
         <h2>Privacy</h2>
-        <p>The files stay on this computer. They are not uploaded by this page. If you choose analysis, only redacted text is sent to Anthropic.</p>
+        <p>The files stay on this computer. They are not uploaded by this page. If you choose analysis, only redacted text is sent to the AI provider you choose.</p>
       </div>
     </section>
   `;
@@ -700,7 +703,7 @@ function disclaimerView(): string {
       <h1>Read this first</h1>
       <p>Redaction can miss handwriting, poor scans, stamps, and barcodes. It does not guarantee that every identifier is gone. This tool is not a VSO and does not guarantee any rating or outcome.</p>
       <p class="warning">Open every output page before you share or upload a file.</p>
-      <p>If you later run analysis, only redacted text is sent to Anthropic. The original PDFs are not uploaded by this page.</p>
+      <p>If you later run analysis, only redacted text is sent to the AI provider you choose. The original PDFs are not uploaded by this page.</p>
       <p>This kit is not legal advice and not medical advice. It is not affiliated with the Department of Veterans Affairs.</p>
       <label>Type I UNDERSTAND to continue <input id="understand" type="text" value="${escapeAttr(state.understandText)}" autocomplete="off"></label>
       <p><button class="primary" id="continue" ${state.understood ? "" : "disabled"}>Continue</button></p>
@@ -842,7 +845,13 @@ function kitView(
           </div>
           ${state.ratedConditions.length ? `<ul>${state.ratedConditions.map((condition) => `<li>${escapeAttr(condition.name)}; code ${escapeAttr(condition.diagnosticCode || "not entered")}; ${condition.percent}%; ${escapeAttr(condition.effectiveDate || condition.yearsRated || "date not entered")}</li>`).join("")}</ul>` : "<p>No rated condition entered yet.</p>"}
           <button id="rated-review" ${state.ratedConditions.length ? "" : "disabled"}>Review rated conditions</button>
-          <pre id="increase-report">${escapeAttr(state.increaseReport)}</pre>
+          ${state.increaseReview ? `
+            ${renderIncreaseReview(state.increaseReview)}
+            <p>
+              <button id="print-review">Print review</button>
+              <button id="download-review">Download review</button>
+            </p>
+          ` : ""}
         ` : ""}
         ${state.ratedAnswer === "no" ? "<p>Rated-condition review was skipped. The analysis steps below are unchanged.</p>" : ""}
         <p>An API key is a secret that lets this page send redacted text to a company and charge your account. Original PDFs are not sent.</p>
@@ -1056,7 +1065,7 @@ function bindView(
   root.querySelector("#rated-no")?.addEventListener("click", () => {
     state.ratedAnswer = "no";
     state.ratedConditions = [];
-    state.increaseReport = "";
+    state.increaseReview = null;
     render();
   });
   root.querySelector("#rated-add")?.addEventListener("click", () => {
@@ -1071,17 +1080,33 @@ function bindView(
       return;
     }
     state.ratedConditions = [...state.ratedConditions, { name, diagnosticCode, percent, effectiveDate, yearsRated }];
-    state.increaseReport = "";
+    state.increaseReview = null;
     render();
   });
   root.querySelector("#rated-review")?.addEventListener("click", () => {
-    state.increaseReport = reviewRatedConditions(
+    state.increaseReview = buildIncreaseReview(
       state.ratedConditions,
       state.outputs.map((file) => ({ fileName: file.name, text: file.redactedText })),
       new Date(),
       state.rules?.issueDate ?? "",
     );
     render();
+  });
+  root.querySelector("#print-review")?.addEventListener("click", () => {
+    document.querySelectorAll("#increase-report details").forEach((node) => {
+      (node as HTMLDetailsElement).open = true;
+    });
+    window.print();
+  });
+  root.querySelector("#download-review")?.addEventListener("click", () => {
+    if (!state.increaseReview) return;
+    const blob = new Blob([formatIncreaseReview(state.increaseReview)], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "increase_review.txt";
+    a.click();
+    URL.revokeObjectURL(url);
   });
   root.querySelector("#analyze")?.addEventListener("click", () => {
     void startAnalysis();

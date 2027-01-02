@@ -48,14 +48,17 @@ function note(date: string, flexion: number, extra = ""): { fileName: string; te
 describe("increase review", () => {
   it("reports a higher tier, the current rating, and weaker recent evidence", () => {
     const higherText = reviewRatedConditions([higher], [note("2026-11-02", 50)], asOf, "2026-08-27");
-    expect(higherText).toContain("Evidence supports a higher tier: 20 percent");
+    expect(higherText).toContain("Result: Higher tier supported");
+    expect(higherText).toContain("Current rating: 10%");
+    expect(higherText).toContain("Supported rating: 20%");
     expect(higherText).toContain("synthetic_recent_note.pdf, 2026-11-02");
+    expect(higherText).toContain("Regulation text:");
 
     const currentText = reviewRatedConditions([current], [note("2026-10-12", 45)], asOf, "2026-08-27");
-    expect(currentText).toContain("Evidence supports the current rating");
+    expect(currentText).toContain("Result: Current rating supported");
 
     const weakerText = reviewRatedConditions([weaker], [note("2026-09-08", 70)], asOf, "2026-08-27");
-    expect(weakerText).toContain("Caution: recent evidence looks weaker than the current rating");
+    expect(weakerText).toContain("Result: Caution");
     expect(weakerText).toContain("VA can lower a rating");
   });
 
@@ -85,5 +88,6 @@ describe("increase review", () => {
     expect(text).toContain("TDIU flag");
     expect(text).toContain("38 CFR 3.400(o)(2)");
     expect(text).toContain("38 CFR 3.155(b)");
+    expect(text).toContain("Snapshot date:");
   });
 });
