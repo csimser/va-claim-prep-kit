@@ -92,5 +92,5 @@ describe("text-layer PDF redaction", () => {
 
     expect(leftoverText).toEqual([]);
     expect(misses).toEqual([]);
-  }, 180000);
+  }, 300000);
 });

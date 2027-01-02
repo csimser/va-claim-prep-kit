@@ -15,7 +15,8 @@
     "manual-ui": "node scripts/check_manual_redact.mjs",
     "entry": "node scripts/check_entry.mjs",
     "provider-ui": "node scripts/check_provider_ui.mjs",
-    "chat-export": "node scripts/check_chat_export.mjs"
+    "chat-export": "node scripts/check_chat_export.mjs",
+    "box-cover": "node scripts/check_box_cover.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

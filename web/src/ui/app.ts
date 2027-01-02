@@ -523,17 +523,21 @@ function landingView(): string {
   return `
     <section class="landing">
       <div class="hero">
-        <h1>Redact claim records on this computer</h1>
-        <p>This kit removes personal identifiers from VA claim PDFs, lets you check every page, and can prepare a claim analysis and C&amp;P exam notes with your own Anthropic key.</p>
-        <p>I built this after going through the claim process myself. I'm sharing it so the next person has an easier start.</p>
-        <p class="hero-actions">
-          <a class="button primary" id="start" href="#/disclaimer">Start</a>
-        </p>
-        <p class="secondary-links">
-          <a href="https://github.com/csimser/va-claim-prep-kit/releases/latest">Download the offline file</a>
-          <a href="https://github.com/csimser/va-claim-prep-kit">Source on GitHub</a>
-          <a href="#/help">Guide for a helper</a>
-        </p>
+        <div class="hero-copy">
+          <h1>Redact claim records on this computer</h1>
+          <p>This kit removes personal identifiers from VA claim PDFs, lets you check every page, and can prepare a claim analysis and C&amp;P exam notes with your own Anthropic key.</p>
+          <p>I built this after going through the claim process myself. I'm sharing it so the next person has an easier start.</p>
+        </div>
+        <div class="hero-side">
+          <p class="hero-actions">
+            <a class="button primary" id="start" href="#/disclaimer">Start</a>
+          </p>
+          <p class="secondary-links">
+            <a href="https://github.com/csimser/va-claim-prep-kit/releases/latest">Download the offline file</a>
+            <a href="https://github.com/csimser/va-claim-prep-kit">Source on GitHub</a>
+            <a href="#/help">Guide for a helper</a>
+          </p>
+        </div>
       </div>
       <h2>How it works</h2>
       <ol class="how">
